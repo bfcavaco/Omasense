@@ -141,11 +141,13 @@ PanelWindow {
 
         Column {
           id: hostCol
-          width: parent.width - clockCol.width - 8
+          width: parent.width
           spacing: 2
 
+          // Only the host name shares its line with the uptime; the lines
+          // under it use the card's full width.
           PlainText {
-            width: parent.width
+            width: parent.width - clockCol.width - 8
             text: panel.s ? panel.s.host : "Monitux"
             color: panel.pal.bright
             font.pixelSize: Style.font.display
