@@ -186,10 +186,13 @@ Item {
   }
 
   // Panels size themselves to the height a bar leaves free; Hyprland's
-  // monitor records carry that reserved area. Refresh them now and then, as
-  // a bar that is shown or hidden does not announce itself.
+  // monitor records carry that reserved area. Refresh them every few
+  // seconds, as a bar that is shown or hidden does not announce itself: the
+  // Omarchy bar reserves its height for a moment at startup, before it reads
+  // its auto-hide setting, and a slow refresh would leave the panel that
+  // much short until the next one.
   Timer {
-    interval: 15000
+    interval: 3000
     running: true
     repeat: true
     triggeredOnStart: true
