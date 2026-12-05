@@ -11,5 +11,7 @@ SmoothedAnimation {
   duration: Style.duration(span)
   // Short ease at the ends, mostly steady motion in between.
   maximumEasingTime: Style.duration(Math.round(span * 0.35))
-  reversingMode: SmoothedAnimation.Sync
+  // A reading that turns back (load rising, then falling) slows down and
+  // turns round; Sync would jump straight to the new value instead.
+  reversingMode: SmoothedAnimation.Eased
 }

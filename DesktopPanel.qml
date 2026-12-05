@@ -799,26 +799,33 @@ PanelWindow {
           PlainText {
             id: procName
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width * 0.42
+            width: parent.width * 0.38
             text: procRow.name
             color: panel.pal.text
             font.pixelSize: Style.font.caption
           }
+          // Bar, percentage and memory each keep their own column: the bar
+          // stops short of the percentage, whatever its width.
           MeterBar {
             glideMs: panel.glideMs
             anchors.left: procName.right
-            anchors.leftMargin: 6
+            anchors.leftMargin: 8
+            anchors.right: cpuText.left
+            anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width * 0.26
             height: 4
             value: Math.min(100, procRow.cpu) / 100
             color: Fmt.loadColor(procRow.cpu, panel.pal.yellow, panel.pal.orange, panel.pal.bad)
             trackColor: panel.pal.faint
           }
           PlainText {
+            id: cpuText
             anchors.right: memText.left
-            anchors.rightMargin: 8
+            anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
+            width: 50
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideNone
             text: procRow.cpuShown.toFixed(1) + "%"
             color: panel.pal.text
             font.pixelSize: Style.font.caption
