@@ -1,0 +1,603 @@
+#!/usr/bin/env python3
+"""Monitux collector.
+
+Reads /proc and /sys once per tick and prints one JSON object per line on
+stdout. Every Monitux window on every monitor reads the same stream, so the
+machine is sampled once, whatever the number of screens.
+
+Usage: collector.py <interval-seconds> [ping-host]
+
+Only the Python standard library is used. The only network traffic is one
+ICMP ping to ping-host every 10 seconds, and none when ping-host is "" or
+"off".
+"""
+
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+
+INTERVAL = max(0.25, min(60.0, float(sys.argv[1]) if len(sys.argv) > 1 else 1.0))
+PING_HOST = sys.argv[2] if len(sys.argv) > 2 else "1.1.1.1"
+if PING_HOST in ("", "off", "none"):
+    PING_HOST = ""
+# A host name or address only: it ends up as an argv entry, never in a shell,
+# but there is no reason to pass anything else to ping.
+if PING_HOST and not re.fullmatch(r"[A-Za-z0-9.:\-]{1,253}", PING_HOST):
+    PING_HOST = ""
+
+CLK_TCK = os.sysconf("SC_CLK_TCK")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+REAL_FS = {"ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "vfat", "exfat",
+           "ntfs", "ntfs3", "zfs", "bcachefs", "fuseblk", "apfs", "hfsplus"}
+
+
+def read(path, default=""):
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return default
+
+
+def read_int(path, default=None):
+    try:
+        return int(read(path).strip())
+    except ValueError:
+        return default
+
+
+def clip(text, n=96):
+    text = str(text).replace("\n", " ").strip()
+    return text if len(text) <= n else text[: n - 1] + "…"
+
+
+# --------------------------------------------------------------------- static
+
+def static_info():
+    model = ""
+    for line in read("/proc/cpuinfo").splitlines():
+        if line.startswith("model name"):
+            model = line.split(":", 1)[1].strip()
+            break
+    if not model:
+        model = read("/sys/firmware/devicetree/base/model").strip("\x00\n ")
+    board = read("/sys/firmware/devicetree/base/model").strip("\x00\n ") or \
+        read("/sys/class/dmi/id/product_name").strip()
+    os_name = ""
+    for line in read("/etc/os-release").splitlines():
+        if line.startswith("PRETTY_NAME="):
+            os_name = line.split("=", 1)[1].strip().strip('"')
+    return {
+        "host": clip(socket.gethostname(), 64),
+        "kernel": clip(os.uname().release, 64),
+        "os": clip(os_name, 64),
+        "board": clip(board, 64),
+        "cpuModel": clip(model, 64),
+        "cores": os.cpu_count() or 1,
+    }
+
+
+# ------------------------------------------------------------------------ cpu
+
+def cpu_times():
+    out = []
+    for line in read("/proc/stat").splitlines():
+        if not line.startswith("cpu"):
+            break
+        parts = line.split()
+        vals = [int(x) for x in parts[1:9]]
+        idle = vals[3] + vals[4]
+        out.append((sum(vals), idle))
+    return out
+
+
+def cpu_freqs():
+    freqs, maxes = [], []
+    base = "/sys/devices/system/cpu"
+    try:
+        names = sorted((n for n in os.listdir(base) if re.fullmatch(r"cpu\d+", n)),
+                       key=lambda n: int(n[3:]))
+    except OSError:
+        names = []
+    for n in names:
+        f = read_int(f"{base}/{n}/cpufreq/scaling_cur_freq")
+        m = read_int(f"{base}/{n}/cpufreq/cpuinfo_max_freq")
+        if f:
+            freqs.append(f / 1000)
+        if m:
+            maxes.append(m / 1000)
+    return freqs, (max(maxes) if maxes else 0)
+
+
+# ------------------------------------------------------------------------ gpu
+
+class Gpu:
+    def __init__(self):
+        self.kind = None
+        self.path = None
+        self.prev_busy = None
+        self.prev_t = None
+        self.name = ""
+        for card in sorted(os.listdir("/sys/class/drm")) if os.path.isdir("/sys/class/drm") else []:
+            if not re.fullmatch(r"card\d+", card):
+                continue
+            dev = f"/sys/class/drm/{card}/device"
+            if os.path.exists(f"{dev}/agx_stats"):
+                self.kind, self.path = "agx", dev
+                self.name = "Apple GPU"
+                model = read("/sys/firmware/devicetree/base/model")
+                m = re.search(r"\((M\d[^,)]*)", model)
+                if m:
+                    self.name = f"Apple {m.group(1)} GPU"
+                break
+            if os.path.exists(f"{dev}/gpu_busy_percent"):
+                self.kind, self.path = "amd", dev
+                self.name = "AMD GPU"
+                break
+        if not self.kind and shutil.which("nvidia-smi"):
+            self.kind = "nvidia"
+            self.name = "NVIDIA GPU"
+
+    def hwmon(self):
+        base = f"{self.path}/hwmon"
+        try:
+            return f"{base}/{os.listdir(base)[0]}"
+        except (OSError, IndexError):
+            return None
+
+    def sample(self):
+        if self.kind == "agx":
+            stats = {}
+            for line in read(f"{self.path}/agx_stats").splitlines():
+                k, _, v = line.partition(" ")
+                try:
+                    stats[k] = int(v)
+                except ValueError:
+                    pass
+            now = time.monotonic()
+            busy = stats.get("busy_ns")
+            util = None
+            if busy is not None and self.prev_busy is not None:
+                dt = (now - self.prev_t) * 1e9
+                if dt > 0:
+                    util = max(0.0, min(100.0, (busy - self.prev_busy) / dt * 100))
+            self.prev_busy, self.prev_t = busy, now
+            raw = stats.get("temperature_raw")
+            scale = stats.get("temperature_scale") or 1
+            temp = None
+            if raw is not None:
+                # The SMC reports a fixed-point value: 1/64 °C steps.
+                temp = raw / 64 / scale if raw > 400 else raw / scale
+            mem = {}
+            for line in read(f"{self.path}/gpu_memory").splitlines():
+                k, _, v = line.partition(" ")
+                try:
+                    mem[k] = int(v)
+                except ValueError:
+                    pass
+            return {
+                "name": self.name,
+                "util": util,
+                "freqMhz": (stats.get("requested_frequency_hz") or 0) / 1e6,
+                "powerW": (stats.get("power_mw") or 0) / 1000,
+                "temp": temp,
+                "memUsed": mem.get("user_resident", 0) + mem.get("kernel_resident", 0),
+                "memTotal": mem.get("client_limit") or mem.get("limit") or 0,
+                "pstate": stats.get("pstate"),
+            }
+        if self.kind == "amd":
+            hw = self.hwmon()
+            temp = read_int(f"{hw}/temp1_input") if hw else None
+            power = read_int(f"{hw}/power1_average") if hw else None
+            freq = None
+            for line in read(f"{self.path}/pp_dpm_sclk").splitlines():
+                if line.strip().endswith("*"):
+                    m = re.search(r"(\d+)Mhz", line)
+                    freq = int(m.group(1)) if m else None
+            return {
+                "name": self.name,
+                "util": read_int(f"{self.path}/gpu_busy_percent"),
+                "freqMhz": freq or 0,
+                "powerW": (power or 0) / 1e6,
+                "temp": temp / 1000 if temp else None,
+                "memUsed": read_int(f"{self.path}/mem_info_vram_used", 0),
+                "memTotal": read_int(f"{self.path}/mem_info_vram_total", 0),
+            }
+        if self.kind == "nvidia":
+            try:
+                out = subprocess.run(
+                    ["nvidia-smi", "--query-gpu=name,utilization.gpu,clocks.gr,power.draw,temperature.gpu,memory.used,memory.total",
+                     "--format=csv,noheader,nounits"],
+                    capture_output=True, text=True, timeout=2).stdout.splitlines()[0]
+                name, util, clk, pw, temp, mu, mt = [x.strip() for x in out.split(",")]
+
+                def num(x):
+                    try:
+                        return float(x)
+                    except ValueError:
+                        return 0
+
+                return {"name": clip(name, 48), "util": num(util), "freqMhz": num(clk), "powerW": num(pw),
+                        "temp": num(temp), "memUsed": num(mu) * 2**20, "memTotal": num(mt) * 2**20}
+            except (OSError, IndexError, ValueError, subprocess.SubprocessError):
+                return None
+        return None
+
+
+# --------------------------------------------------------------------- memory
+
+def memory():
+    info = {}
+    for line in read("/proc/meminfo").splitlines():
+        k, _, v = line.partition(":")
+        try:
+            info[k] = int(v.split()[0]) * 1024
+        except (ValueError, IndexError):
+            pass
+    total = info.get("MemTotal", 0)
+    avail = info.get("MemAvailable", 0)
+    cached = info.get("Cached", 0) + info.get("SReclaimable", 0) + info.get("Buffers", 0)
+    return {
+        "total": total,
+        "used": max(0, total - avail),
+        "available": avail,
+        "cached": cached,
+        "swapTotal": info.get("SwapTotal", 0),
+        "swapUsed": info.get("SwapTotal", 0) - info.get("SwapFree", 0),
+    }
+
+
+# ---------------------------------------------------------------------- disks
+
+def disks():
+    seen = set()
+    out = []
+    for line in read("/proc/self/mounts").splitlines():
+        parts = line.split()
+        if len(parts) < 3:
+            continue
+        dev, mount, fs = parts[0], parts[1].replace("\\040", " "), parts[2]
+        if fs not in REAL_FS or dev in seen:
+            continue
+        if mount.startswith(("/boot/efi", "/snap", "/var/lib/docker")):
+            continue
+        try:
+            st = os.statvfs(mount)
+        except OSError:
+            continue
+        total = st.f_blocks * st.f_frsize
+        if total < 256 * 2**20:
+            continue
+        seen.add(dev)
+        free = st.f_bavail * st.f_frsize
+        out.append({"mount": clip(mount, 48), "device": clip(dev.rsplit("/", 1)[-1], 32), "fs": fs,
+                    "total": total, "used": total - free})
+    out.sort(key=lambda d: (d["mount"] != "/", d["mount"]))
+    return out[:8]
+
+
+def physical_disks():
+    names = []
+    try:
+        for n in os.listdir("/sys/block"):
+            if n.startswith(("loop", "ram", "zram", "dm-", "md")):
+                continue
+            if os.path.exists(f"/sys/block/{n}/device") and read_int(f"/sys/block/{n}/size", 0) > 0:
+                names.append(n)
+    except OSError:
+        pass
+    return set(names)
+
+
+def disk_io(names):
+    r = w = 0
+    for line in read("/proc/diskstats").splitlines():
+        p = line.split()
+        if len(p) > 9 and p[2] in names:
+            r += int(p[5]) * 512
+            w += int(p[9]) * 512
+    return r, w
+
+
+# -------------------------------------------------------------------- network
+
+def net_counters():
+    out = {}
+    for line in read("/proc/net/dev").splitlines()[2:]:
+        name, _, rest = line.partition(":")
+        name = name.strip()
+        if name == "lo":
+            continue
+        p = rest.split()
+        if len(p) >= 9:
+            out[name] = (int(p[0]), int(p[8]))
+    return out
+
+
+def default_iface():
+    for line in read("/proc/net/route").splitlines()[1:]:
+        p = line.split()
+        if len(p) > 2 and p[1] == "00000000":
+            return p[0]
+    return ""
+
+
+def iface_info():
+    """Addresses, link state and speed, refreshed slowly."""
+    info = {}
+    try:
+        data = json.loads(subprocess.run(["ip", "-j", "addr"], capture_output=True, text=True, timeout=2).stdout or "[]")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        data = []
+    for it in data:
+        name = it.get("ifname", "")
+        if not name or name == "lo":
+            continue
+        v4 = [a.get("local", "") for a in it.get("addr_info", []) if a.get("family") == "inet"]
+        v6 = [a.get("local", "") for a in it.get("addr_info", [])
+              if a.get("family") == "inet6" and a.get("scope") == "global"]
+        speed = read_int(f"/sys/class/net/{name}/speed")
+        wireless = os.path.isdir(f"/sys/class/net/{name}/wireless")
+        info[name] = {
+            "up": it.get("operstate") == "UP",
+            "ip": clip(v4[0], 40) if v4 else "",
+            "ip6": clip(v6[0], 48) if v6 else "",
+            "speed": speed if speed and speed > 0 else None,
+            "wireless": wireless,
+        }
+    return info
+
+
+def gateway():
+    for line in read("/proc/net/route").splitlines()[1:]:
+        p = line.split()
+        if len(p) > 2 and p[1] == "00000000":
+            g = int(p[2], 16)
+            return socket.inet_ntoa(g.to_bytes(4, "little"))
+    return ""
+
+
+class Pinger(threading.Thread):
+    def __init__(self, host):
+        super().__init__(daemon=True)
+        self.host = host
+        self.ms = None
+        self.ok = None
+
+    def run(self):
+        while True:
+            try:
+                out = subprocess.run(["ping", "-n", "-c", "1", "-W", "2", self.host],
+                                     capture_output=True, text=True, timeout=4).stdout
+                m = re.search(r"time[=<]([\d.]+)", out)
+                self.ms = float(m.group(1)) if m else None
+                self.ok = m is not None
+            except (OSError, subprocess.SubprocessError):
+                self.ms, self.ok = None, False
+            time.sleep(10)
+
+
+# ---------------------------------------------------------------- processes
+
+class Procs:
+    def __init__(self):
+        self.prev = {}
+        self.prev_t = None
+        self.users = {}
+
+    def sample(self, mem_total):
+        now = time.monotonic()
+        cur = {}
+        rows = []
+        threads = 0
+        try:
+            pids = [p for p in os.listdir("/proc") if p.isdigit()]
+        except OSError:
+            pids = []
+        dt = (now - self.prev_t) if self.prev_t else None
+        for pid in pids:
+            stat = read(f"/proc/{pid}/stat")
+            if not stat:
+                continue
+            rp = stat.rfind(")")
+            name = stat[stat.find("(") + 1: rp]
+            f = stat[rp + 2:].split()
+            try:
+                ticks = int(f[11]) + int(f[12])
+                nthreads = int(f[17])
+                rss = int(f[21]) * PAGE
+            except (IndexError, ValueError):
+                continue
+            threads += nthreads
+            cur[pid] = ticks
+            if dt and pid in self.prev:
+                cpu = (ticks - self.prev[pid]) / CLK_TCK / dt * 100
+                rows.append((cpu, rss, pid, name, f[0]))
+        self.prev, self.prev_t = cur, now
+        rows.sort(key=lambda r: r[0], reverse=True)
+        top = [{"pid": int(r[2]), "name": clip(r[3], 32), "cpu": round(r[0], 1),
+                "mem": r[1], "memPct": round(r[1] / mem_total * 100, 1) if mem_total else 0,
+                "state": r[4]} for r in rows[:8]]
+        by_mem = sorted(rows, key=lambda r: r[1], reverse=True)[:5]
+        top_mem = [{"pid": int(r[2]), "name": clip(r[3], 32), "mem": r[1]} for r in by_mem]
+        return {"count": len(cur), "threads": threads, "top": top, "topMem": top_mem}
+
+
+# ------------------------------------------------------------------ services
+
+def systemctl_units(user, state):
+    cmd = ["systemctl"] + (["--user"] if user else []) + [
+        "list-units", "--type=service", f"--state={state}", "--no-legend", "--plain", "--no-pager"]
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    units = []
+    for line in out.splitlines():
+        p = line.split(None, 4)
+        if len(p) >= 4 and p[0].endswith(".service"):
+            units.append({"name": clip(p[0][:-8], 48), "desc": clip(p[4] if len(p) > 4 else "", 64),
+                          "user": user})
+    return units
+
+
+def services():
+    running = systemctl_units(False, "running") + systemctl_units(True, "running")
+    failed = systemctl_units(False, "failed") + systemctl_units(True, "failed")
+    running.sort(key=lambda u: u["name"].lower())
+    return {
+        "running": len(running),
+        "system": sum(1 for u in running if not u["user"]),
+        "user": sum(1 for u in running if u["user"]),
+        "failed": len(failed),
+        "failedList": failed[:12],
+        "list": running[:80],
+    }
+
+
+# ---------------------------------------------------------------------- hwmon
+
+def sensors():
+    fans, temps = [], []
+    power = None
+    base = "/sys/class/hwmon"
+    try:
+        mons = sorted(os.listdir(base))
+    except OSError:
+        mons = []
+    for h in mons:
+        d = f"{base}/{h}"
+        chip = read(f"{d}/name").strip()
+        try:
+            files = os.listdir(d)
+        except OSError:
+            continue
+        for fn in files:
+            m = re.fullmatch(r"(fan|temp|power)(\d+)_input", fn)
+            if not m:
+                continue
+            kind = m.group(1)
+            label = read(f"{d}/{kind}{m.group(2)}_label").strip() or chip
+            val = read_int(f"{d}/{fn}")
+            if val is None:
+                continue
+            if kind == "fan":
+                fans.append({"label": clip(label, 32), "rpm": val,
+                             "max": read_int(f"{d}/fan{m.group(2)}_max")})
+            elif kind == "temp":
+                if -40000 < val < 150000:
+                    temps.append({"label": clip(label, 32), "chip": clip(chip, 32), "c": val / 1000})
+            elif kind == "power" and power is None and "total" in label.lower():
+                power = val / 1e6
+    return {"fans": fans[:6], "temps": temps[:10], "powerW": power}
+
+
+# ------------------------------------------------------------------------ main
+
+def main():
+    static = static_info()
+    gpu = Gpu()
+    procs = Procs()
+    pdisks = physical_disks()
+    pinger = None
+    if PING_HOST and shutil.which("ping"):
+        pinger = Pinger(PING_HOST)
+        pinger.start()
+
+    prev_cpu = cpu_times()
+    prev_net = net_counters()
+    prev_io = disk_io(pdisks)
+    prev_t = time.monotonic()
+    gpu.sample()
+    procs.sample(0)
+
+    slow = {"services": services(), "ifaces": iface_info(), "gateway": gateway(), "disks": disks()}
+    slow_at = time.monotonic()
+    slow_every = max(5.0, INTERVAL * 2)
+
+    time.sleep(min(INTERVAL, 0.5))
+    while True:
+        now = time.monotonic()
+        dt = max(1e-3, now - prev_t)
+
+        cur_cpu = cpu_times()
+        per = []
+        for (t1, i1), (t0, i0) in zip(cur_cpu, prev_cpu):
+            dtot = t1 - t0
+            per.append(0.0 if dtot <= 0 else max(0.0, min(100.0, (1 - (i1 - i0) / dtot) * 100)))
+        prev_cpu = cur_cpu
+        freqs, fmax = cpu_freqs()
+        load = read("/proc/loadavg").split()
+
+        cur_net = net_counters()
+        ifaces = []
+        for name, (rx, tx) in cur_net.items():
+            prx, ptx = prev_net.get(name, (rx, tx))
+            meta = slow["ifaces"].get(name, {})
+            ifaces.append({"name": clip(name, 24), "rx": max(0, rx - prx) / dt, "tx": max(0, tx - ptx) / dt,
+                           "rxTotal": rx, "txTotal": tx, **meta})
+        prev_net = cur_net
+        primary = default_iface()
+        prim = next((i for i in ifaces if i["name"] == primary), None)
+
+        cur_io = disk_io(pdisks)
+        io = {"read": max(0, cur_io[0] - prev_io[0]) / dt, "write": max(0, cur_io[1] - prev_io[1]) / dt}
+        prev_io = cur_io
+        prev_t = now
+
+        mem = memory()
+        if now - slow_at >= slow_every:
+            slow = {"services": services(), "ifaces": iface_info(), "gateway": gateway(), "disks": disks()}
+            slow_at = now
+
+        uptime = float(read("/proc/uptime", "0").split()[0] or 0)
+        sample = {
+            "t": time.time(),
+            "interval": INTERVAL,
+            **static,
+            "uptime": uptime,
+            "cpu": {
+                "total": per[0] if per else 0,
+                "cores": per[1:],
+                "freqMhz": sum(freqs) / len(freqs) if freqs else 0,
+                "freqMaxMhz": fmax,
+                "freqs": freqs,
+                "load": [float(x) for x in load[:3]] if len(load) >= 3 else [0, 0, 0],
+            },
+            "gpu": gpu.sample(),
+            "mem": mem,
+            "disks": slow["disks"],
+            "io": io,
+            "net": {
+                "primary": primary,
+                "gateway": slow["gateway"],
+                "rx": prim["rx"] if prim else sum(i["rx"] for i in ifaces),
+                "tx": prim["tx"] if prim else sum(i["tx"] for i in ifaces),
+                "ifaces": sorted(ifaces, key=lambda i: (i["name"] != primary, not i.get("up"), i["name"]))[:6],
+                "ping": {"host": PING_HOST, "ms": pinger.ms if pinger else None,
+                         "ok": pinger.ok if pinger else None},
+            },
+            "sensors": sensors(),
+            "procs": procs.sample(mem["total"]),
+            "services": slow["services"],
+        }
+        try:
+            sys.stdout.write(json.dumps(sample, separators=(",", ":")) + "\n")
+            sys.stdout.flush()
+        except BrokenPipeError:
+            return
+        spent = time.monotonic() - now
+        time.sleep(max(0.05, INTERVAL - spent))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
