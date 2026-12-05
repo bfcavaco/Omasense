@@ -149,6 +149,13 @@ PanelWindow {
   }
   function scheduleRelayout() { relayoutTimer.restart() }
   onAvailableHeightChanged: scheduleRelayout()
+  // Recheck on every sample too: a change that leaves a column's height as
+  // it is (the services list coming back after an empty answer) would
+  // otherwise never prompt a new layout, and the panel would stay short.
+  Connections {
+    target: panel.monitux
+    function onRevisionChanged() { panel.scheduleRelayout() }
+  }
   onReadyChanged: scheduleRelayout()
   onFillChanged: scheduleRelayout()
 

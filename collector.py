@@ -435,9 +435,12 @@ def systemctl_units(user, state):
     cmd = ["systemctl"] + (["--user"] if user else []) + [
         "list-units", "--type=service", f"--state={state}", "--no-legend", "--plain", "--no-pager"]
     try:
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=3).stdout
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=3)
     except (OSError, subprocess.SubprocessError):
-        return []
+        return None
+    if res.returncode != 0:
+        return None
+    out = res.stdout
     units = []
     for line in out.splitlines():
         p = line.split(None, 4)
@@ -447,9 +450,22 @@ def systemctl_units(user, state):
     return units
 
 
+_last_units = {}
+
+
+def units_or_last(user, state):
+    """A systemctl call that times out or fails keeps the last good answer,
+    rather than reporting that nothing is running."""
+    units = systemctl_units(user, state)
+    if units is None:
+        return _last_units.get((user, state), [])
+    _last_units[(user, state)] = units
+    return units
+
+
 def services():
-    running = systemctl_units(False, "running") + systemctl_units(True, "running")
-    failed = systemctl_units(False, "failed") + systemctl_units(True, "failed")
+    running = units_or_last(False, "running") + units_or_last(True, "running")
+    failed = units_or_last(False, "failed") + units_or_last(True, "failed")
     running.sort(key=lambda u: u["name"].lower())
     return {
         "running": len(running),
