@@ -423,7 +423,7 @@ class Procs:
         rows.sort(key=lambda r: r[0], reverse=True)
         top = [{"pid": int(r[2]), "name": clip(r[3], 32), "cpu": round(r[0], 1),
                 "mem": r[1], "memPct": round(r[1] / mem_total * 100, 1) if mem_total else 0,
-                "state": r[4]} for r in rows[:8]]
+                "state": r[4]} for r in rows[:24]]
         by_mem = sorted(rows, key=lambda r: r[1], reverse=True)[:5]
         top_mem = [{"pid": int(r[2]), "name": clip(r[3], 32), "mem": r[1]} for r in by_mem]
         return {"count": len(cur), "threads": threads, "top": top, "topMem": top_mem}

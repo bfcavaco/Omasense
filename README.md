@@ -15,8 +15,9 @@ everything with smooth, GPU-rendered charts.
 - **Services**: running system and user units, failed units highlighted
 
 Pick the refresh cadence (500 ms, 1 s, 2 s, 5 s, 10 s) and which side of the
-screen it sits on straight from the overview card. Cards flow into a second
-column when the screen runs out of height.
+screen it sits on straight from the overview card. Two columns fill the whole
+height the screen leaves free: the line charts grow to take the spare height,
+and the processes and services lists show as many rows as fit.
 
 ## Install
 
@@ -59,7 +60,7 @@ and re-read live when edited by hand:
 | `side` | `"right"` or `"left"` |
 | `ping` | host pinged every 10 s for the latency figure; `""` or `"off"` turns the ping off |
 | `screens` | output names to show on, e.g. `["DP-1"]`; empty means every monitor |
-| `compact` | fewer processes and no service list |
+| `compact` | do not stretch to the screen height: fewer processes, no service list |
 
 ## Privacy and network
 

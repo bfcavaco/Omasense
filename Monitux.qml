@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import qs.Commons
 import qs.Commons as Commons
 
@@ -182,6 +183,17 @@ Item {
     if (!collector.running) return
     quickRestart = true
     collector.running = false
+  }
+
+  // Panels size themselves to the height a bar leaves free; Hyprland's
+  // monitor records carry that reserved area. Refresh them now and then, as
+  // a bar that is shown or hidden does not announce itself.
+  Timer {
+    interval: 15000
+    running: true
+    repeat: true
+    triggeredOnStart: true
+    onTriggered: Hyprland.refreshMonitors()
   }
 
   // ------------------------------------------------------------------ panels

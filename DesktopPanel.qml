@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import qs.Commons
 import qs.Commons as Commons
 import "components"
@@ -40,8 +41,8 @@ PanelWindow {
     left: edge
   }
 
-  implicitWidth: Math.max(cardWidth, flow.childrenRect.width)
-  implicitHeight: Math.max(60, flow.childrenRect.height)
+  implicitWidth: columns.implicitWidth
+  implicitHeight: Math.max(60, colA.implicitHeight, colB.implicitHeight)
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
@@ -52,19 +53,80 @@ PanelWindow {
   readonly property int glideMs: monitux ? monitux.interval * 1000 + 150 : 5150
   readonly property int slideMs: monitux ? monitux.interval * 1000 + 40 : 5040
 
-  // Cards flow down the first column and wrap into a second one when the
-  // screen runs out of height.
-  Flow {
-    id: flow
-    flow: Flow.TopToBottom
-    // The full screen height less the margins and room for a top bar.
-    height: Math.max(400, (panel.screen ? panel.screen.height : 1440) - panel.edge * 2 - 48)
+  // ------------------------------------------------------------ fill layout
+  //
+  // Both columns stretch to the height the screen leaves free (less what a
+  // bar or other panel reserves). The main column hands the spare height to
+  // its line charts; the other one to more process and service rows.
+
+  readonly property var hyprMonitor: screen ? Hyprland.monitorFor(screen) : null
+  readonly property var reserved: {
+    var o = hyprMonitor ? hyprMonitor.lastIpcObject : null
+    return o && o.reserved && o.reserved.length === 4 ? o.reserved : [0, 0, 0, 0]
+  }
+  readonly property int availableHeight: Math.max(400,
+    (screen ? screen.height : 1440) - reserved[1] - reserved[3] - edge * 2)
+
+  readonly property bool fill: !(monitux && monitux.compact)
+  property int chartBonus: 0
+  property int procRows: 6
+  property int svcRows: 8
+
+  function stackHeight(column) {
+    var total = 0
+    var shown = 0
+    for (var i = 0; i < column.children.length; i++) {
+      var c = column.children[i]
+      if (!c.visible) continue
+      total += c.implicitHeight
+      shown++
+    }
+    return total + Math.max(0, shown - 1) * gap
+  }
+
+  function relayout() {
+    if (!ready) return
+    if (!fill) {
+      chartBonus = 0; procRows = 4; svcRows = 0
+      return
+    }
+    // Main column: the spare height goes to the line charts, evenly.
+    var charts = gpuCard.visible ? 5 : 4
+    var spareA = availableHeight - stackHeight(colA)
+    var bonus = Math.max(0, Math.floor(chartBonus + spareA / charts))
+    if (Math.abs(bonus - chartBonus) >= 1) chartBonus = bonus
+
+    // Other column: rows for processes first, the rest for services.
+    var spareB = availableHeight - stackHeight(colB)
+    var free = spareB + procRows * procCard.rowHeight + svcRows * svcCard.rowHeight
+    var procs = Math.max(4, Math.min(20, Math.floor(free * 0.42 / procCard.rowHeight)))
+    var svcMax = svcCard.sv ? svcCard.sv.list.length : 0
+    var svcs = Math.max(0, Math.min(svcMax, Math.floor((free - procs * procCard.rowHeight) / svcCard.rowHeight)))
+    if (procs !== procRows) procRows = procs
+    if (svcs !== svcRows) svcRows = svcs
+  }
+
+  Timer {
+    id: relayoutTimer
+    interval: 80
+    onTriggered: panel.relayout()
+  }
+  function scheduleRelayout() { relayoutTimer.restart() }
+  onAvailableHeightChanged: scheduleRelayout()
+  onReadyChanged: scheduleRelayout()
+  onFillChanged: scheduleRelayout()
+
+  Row {
+    id: columns
     spacing: panel.gap
+    // The main column sits against the screen edge.
     layoutDirection: panel.monitux && panel.monitux.side === "right" ? Qt.RightToLeft : Qt.LeftToRight
-    width: panel.cardWidth * 2 + panel.gap
-    // Right-to-left puts the first column against the screen edge; shift the
-    // flow so its used columns start at the window's left edge.
-    x: -childrenRect.x
+
+    Column {
+      id: colA
+      width: panel.cardWidth
+      spacing: panel.gap
+      onImplicitHeightChanged: panel.scheduleRelayout()
 
     // ------------------------------------------------------------ overview
     Card {
@@ -184,6 +246,7 @@ PanelWindow {
           glideMs: panel.glideMs
           id: cpuRing
           width: 88; height: 88
+          anchors.verticalCenter: parent.verticalCenter
           value: panel.s ? panel.s.cpu.total : 0
           color: Fmt.loadColor(value, panel.pal.blue, panel.pal.warn, panel.pal.bad)
           textColor: panel.pal.bright
@@ -194,7 +257,7 @@ PanelWindow {
         AreaChart {
           glideMs: panel.glideMs
           width: parent.width - cpuRing.width - 12
-          height: 88
+          height: 88 + panel.chartBonus
           series: [{ values: panel.h.cpu || [], color: panel.pal.blue }]
           fixedMax: 100
           capacity: panel.monitux ? panel.monitux.capacity - 1 : 60
@@ -263,6 +326,7 @@ PanelWindow {
           glideMs: panel.glideMs
           id: gpuRing
           width: 88; height: 88
+          anchors.verticalCenter: parent.verticalCenter
           value: gpuCard.g && gpuCard.g.util !== null ? gpuCard.g.util : 0
           color: Fmt.loadColor(value, panel.pal.magenta, panel.pal.warn, panel.pal.bad)
           textColor: panel.pal.bright
@@ -273,7 +337,7 @@ PanelWindow {
         AreaChart {
           glideMs: panel.glideMs
           width: parent.width - gpuRing.width - 12
-          height: 88
+          height: 88 + panel.chartBonus
           series: [{ values: panel.h.gpu || [], color: panel.pal.magenta }]
           fixedMax: 100
           capacity: panel.monitux ? panel.monitux.capacity - 1 : 60
@@ -336,6 +400,7 @@ PanelWindow {
           glideMs: panel.glideMs
           id: memRing
           width: 88; height: 88
+          anchors.verticalCenter: parent.verticalCenter
           value: memCard.m && memCard.m.total ? memCard.m.used / memCard.m.total * 100 : 0
           color: Fmt.loadColor(value, panel.pal.green, panel.pal.warn, panel.pal.bad)
           textColor: panel.pal.bright
@@ -346,7 +411,7 @@ PanelWindow {
         AreaChart {
           glideMs: panel.glideMs
           width: parent.width - memRing.width - 12
-          height: 88
+          height: 88 + panel.chartBonus
           series: [{ values: panel.h.mem || [], color: panel.pal.green }]
           fixedMax: 100
           capacity: panel.monitux ? panel.monitux.capacity - 1 : 60
@@ -478,7 +543,7 @@ PanelWindow {
 
         glideMs: panel.glideMs
         width: parent.width
-        height: 76
+        height: 76 + panel.chartBonus
         series: [
           { values: panel.h.rx || [], color: panel.pal.green },
           { values: panel.h.tx || [], color: panel.pal.blue }
@@ -587,7 +652,7 @@ PanelWindow {
 
         glideMs: panel.glideMs
         width: parent.width
-        height: 60
+        height: 60 + panel.chartBonus
         series: [
           { values: panel.h.read || [], color: panel.pal.cyan },
           { values: panel.h.write || [], color: panel.pal.orange }
@@ -639,6 +704,14 @@ PanelWindow {
       }
     }
 
+    }
+
+    Column {
+      id: colB
+      width: panel.cardWidth
+      spacing: panel.gap
+      onImplicitHeightChanged: panel.scheduleRelayout()
+
     // -------------------------------------------------------------- sensors
     Card {
       id: sensorCard
@@ -686,37 +759,37 @@ PanelWindow {
         }
       }
 
-      Flow {
+      Column {
         width: parent.width
-        spacing: 6
+        spacing: 2
 
         Repeater {
           model: sensorCard.sn ? sensorCard.sn.temps : []
 
-          Rectangle {
+          Item {
             required property var modelData
-            width: tempRow.implicitWidth + 14
-            height: tempRow.implicitHeight + 8
-            radius: height / 2
-            color: panel.pal.faint
+            width: parent.width
+            height: tempLabel.implicitHeight + 4
 
-            Row {
-              id: tempRow
-              anchors.centerIn: parent
-              spacing: 6
-              PlainText {
-                text: modelData.label
-                color: panel.pal.muted
-                font.pixelSize: Style.font.caption + 2
-                elide: Text.ElideNone
-              }
-              PlainText {
-                text: Fmt.temp(modelData.c)
-                color: Fmt.loadColor(modelData.c, panel.pal.text, panel.pal.warn, panel.pal.bad)
-                font.pixelSize: Style.font.caption + 2
-                font.bold: true
-                elide: Text.ElideNone
-              }
+            PlainText {
+              id: tempLabel
+              anchors.left: parent.left
+              anchors.right: tempValue.left
+              anchors.rightMargin: 10
+              anchors.verticalCenter: parent.verticalCenter
+              text: "\u{F050F} " + modelData.label
+              color: panel.pal.text
+              font.pixelSize: Style.font.caption + 2
+            }
+            PlainText {
+              id: tempValue
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              text: Fmt.temp(modelData.c)
+              color: Fmt.loadColor(modelData.c, panel.pal.text, panel.pal.warn, panel.pal.bad)
+              font.pixelSize: Style.font.caption + 2
+              font.bold: true
+              elide: Text.ElideNone
             }
           }
         }
@@ -736,10 +809,11 @@ PanelWindow {
 
       // Rows are keyed by pid, so a process that climbs or drops slides to
       // its new place instead of the names swapping under fixed rows.
+      readonly property int rowHeight: procList.rowHeight
       ListModel { id: procModel }
 
       function syncProcs() {
-        var top = panel.s ? panel.s.procs.top.slice(0, panel.monitux.compact ? 4 : 6) : []
+        var top = panel.s ? panel.s.procs.top.slice(0, panel.procRows) : []
         for (var i = 0; i < top.length; i++) {
           var p = top[i]
           var at = -1
@@ -759,6 +833,11 @@ PanelWindow {
       Connections {
         target: panel.monitux
         function onRevisionChanged() { procCard.syncProcs() }
+      }
+
+      Connections {
+        target: panel
+        function onProcRowsChanged() { procCard.syncProcs() }
       }
 
       ListView {
@@ -858,6 +937,7 @@ PanelWindow {
       title: strings.t("services")
       accent: sv && sv.failed > 0 ? panel.pal.bad : panel.pal.green
       headline: sv ? strings.t("running").arg(sv.running) : ""
+      readonly property int rowHeight: Math.round((Style.font.caption + 2) * 1.6) + 4
 
       Row {
         width: parent.width
@@ -894,42 +974,57 @@ PanelWindow {
         }
       }
 
-      Flow {
+      Column {
         width: parent.width
-        spacing: 5
-        visible: !panel.monitux.compact
+        spacing: 0
 
-        readonly property int limit: 18
         Repeater {
-          model: svcCard.sv ? svcCard.sv.list.slice(0, parent.limit) : []
+          model: svcCard.sv ? svcCard.sv.list.slice(0, panel.svcRows) : []
 
-          Rectangle {
+          Item {
             required property var modelData
-            width: Math.min(parent.width, svcName.implicitWidth + 14)
-            height: svcName.implicitHeight + 6
-            radius: height / 2
-            color: panel.pal.faint
-            border.width: 1
-            border.color: modelData.user ? Qt.alpha(panel.pal.accent, 0.35) : "transparent"
+            width: parent.width
+            height: svcCard.rowHeight
 
+            Rectangle {
+              id: svcDot
+              width: 6; height: 6; radius: 3
+              anchors.verticalCenter: parent.verticalCenter
+              color: modelData.user ? panel.pal.accent : panel.pal.green
+            }
             PlainText {
               id: svcName
-              anchors.centerIn: parent
-              width: Math.min(implicitWidth, parent.parent.width - 14)
+              anchors.left: svcDot.right
+              anchors.leftMargin: 8
+              anchors.verticalCenter: parent.verticalCenter
+              width: Math.min(implicitWidth, parent.width * 0.55)
               text: modelData.name
               color: panel.pal.text
               font.pixelSize: Style.font.caption + 2
             }
+            PlainText {
+              anchors.left: svcName.right
+              anchors.leftMargin: 10
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              horizontalAlignment: Text.AlignRight
+              // Some units' description only repeats their name.
+              text: modelData.desc.indexOf(modelData.name) === 0 || modelData.desc.indexOf("[") === 0 ? "" : modelData.desc
+              color: panel.pal.muted
+              font.pixelSize: Style.font.caption + 2
+            }
           }
         }
-        PlainText {
-          visible: svcCard.sv && svcCard.sv.running > parent.limit
-          text: svcCard.sv ? strings.t("more").arg(svcCard.sv.running - parent.limit) : ""
-          color: panel.pal.muted
-          font.pixelSize: Style.font.caption + 2
-          topPadding: 3
-        }
       }
+
+      PlainText {
+        width: parent.width
+        visible: !!(svcCard.sv && svcCard.sv.running > panel.svcRows)
+        text: svcCard.sv ? strings.t("more").arg(svcCard.sv.running - panel.svcRows) : ""
+        color: panel.pal.muted
+        font.pixelSize: Style.font.caption + 2
+      }
+    }
     }
   }
 }
