@@ -767,17 +767,38 @@ PanelWindow {
           model: sensorCard.sn ? sensorCard.sn.temps : []
 
           Item {
+            id: tempItem
             required property var modelData
+            // Cool, medium, hot and critical, against the chip's own limits
+            // (80 / 95 °C when it publishes none); cool is 30 °C below warm.
+            readonly property color heat: modelData.c >= modelData.bad ? panel.pal.bad
+                                        : modelData.c >= modelData.warn ? panel.pal.orange
+                                        : modelData.c >= modelData.warn - 30 ? panel.pal.yellow
+                                        : panel.pal.cyan
             width: parent.width
             height: tempLabel.implicitHeight + 4
 
             PlainText {
-              id: tempLabel
+              id: tempIcon
               anchors.left: parent.left
+              anchors.verticalCenter: parent.verticalCenter
+              text: "\u{F050F}"
+              color: tempItem.heat
+              font.pixelSize: Style.font.caption + 2
+              elide: Text.ElideNone
+              Behavior on color { ColorAnimation { duration: Style.duration(600) } }
+            }
+            PlainText {
+              id: tempLabel
+              anchors.left: tempIcon.right
+              anchors.leftMargin: 4
               anchors.right: tempValue.left
               anchors.rightMargin: 10
               anchors.verticalCenter: parent.verticalCenter
-              text: "\u{F050F} " + modelData.label
+              // "Ethernet 10G end0 · PHY": the device, then the sensor on it.
+              text: strings.t("dev." + modelData.kind, modelData.chip)
+                    + (modelData.device ? " " + modelData.device : "")
+                    + (modelData.part ? " · " + modelData.part : "")
               color: panel.pal.text
               font.pixelSize: Style.font.caption + 2
             }
@@ -786,10 +807,11 @@ PanelWindow {
               anchors.right: parent.right
               anchors.verticalCenter: parent.verticalCenter
               text: Fmt.temp(modelData.c)
-              color: Fmt.loadColor(modelData.c, panel.pal.text, panel.pal.warn, panel.pal.bad)
+              color: tempItem.heat
               font.pixelSize: Style.font.caption + 2
               font.bold: true
               elide: Text.ElideNone
+              Behavior on color { ColorAnimation { duration: Style.duration(600) } }
             }
           }
         }

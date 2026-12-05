@@ -463,6 +463,49 @@ def services():
 
 # ---------------------------------------------------------------------- hwmon
 
+# Default thresholds for chips that report none: below 80 °C is normal for
+# almost anything in a desktop, including 10GBASE-T network chips that idle
+# in the 60s.
+TEMP_WARN = 80.0
+TEMP_BAD = 95.0
+DEVICE_ORDER = ["cpu", "gpu", "ssd", "smc", "ethernet", "wifi", "audio", "board", "other"]
+
+
+def hwmon_device(chip, d):
+    """What a hwmon chip is, as a kind the UI translates plus a short detail."""
+    c = chip.lower()
+    if os.path.isdir(f"/sys/class/net/{chip}"):
+        speed = read_int(f"/sys/class/net/{chip}/speed")
+        wireless = os.path.isdir(f"/sys/class/net/{chip}/wireless")
+        detail = ""
+        if speed and speed > 0:
+            detail = f"{speed // 1000}G" if speed >= 1000 else f"{speed}M"
+        return ("wifi" if wireless else "ethernet"), clip(" ".join(x for x in (detail, chip) if x), 24)
+    if c == "nvme":
+        return "ssd", "NVMe"
+    if c.startswith(("iwlwifi", "ath", "mt7", "brcmfmac")):
+        return "wifi", ""
+    if c.startswith(("k10temp", "coretemp", "zenpower", "cpu_thermal", "cpu-thermal")):
+        return "cpu", ""
+    if c.startswith(("amdgpu", "radeon", "nouveau", "i915", "xe", "asahi", "aurora")):
+        return "gpu", ""
+    if c.startswith("macsmc"):
+        return "smc", ""
+    if c.startswith(("tas2", "cs42", "snd")):
+        return "audio", clip(chip, 24)
+    if c.startswith(("acpitz", "pch_", "soc_thermal")):
+        return "board", ""
+    return "other", clip(chip, 24)
+
+
+def temp_part(label, chip):
+    """The sensor's own name within its device, without the noise."""
+    part = re.sub(r"\s*(temperature|temp)\s*$", "", label, flags=re.I).strip()
+    if not part or part.lower() == chip.lower() or part.lower() == "composite":
+        return ""
+    return clip(part, 28)
+
+
 def sensors():
     fans, temps = [], []
     power = None
@@ -478,24 +521,36 @@ def sensors():
             files = os.listdir(d)
         except OSError:
             continue
-        for fn in files:
+        device = None
+        for fn in sorted(files):
             m = re.fullmatch(r"(fan|temp|power)(\d+)_input", fn)
             if not m:
                 continue
-            kind = m.group(1)
-            label = read(f"{d}/{kind}{m.group(2)}_label").strip() or chip
+            kind, n = m.group(1), m.group(2)
+            label = read(f"{d}/{kind}{n}_label").strip() or chip
             val = read_int(f"{d}/{fn}")
             if val is None:
                 continue
             if kind == "fan":
                 fans.append({"label": clip(label, 32), "rpm": val,
-                             "max": read_int(f"{d}/fan{m.group(2)}_max")})
+                             "max": read_int(f"{d}/fan{n}_max")})
             elif kind == "temp":
-                if -40000 < val < 150000:
-                    temps.append({"label": clip(label, 32), "chip": clip(chip, 32), "c": val / 1000})
+                if not -40000 < val < 150000:
+                    continue
+                if device is None:
+                    device = hwmon_device(chip, d)
+                # Use the chip's own limits when it publishes them.
+                crit = read_int(f"{d}/temp{n}_crit")
+                high = read_int(f"{d}/temp{n}_max")
+                bad = crit / 1000 if crit and 30000 < crit < 150000 else TEMP_BAD
+                warn = high / 1000 if high and 30000 < high < bad * 1000 else min(TEMP_WARN, bad - 10)
+                temps.append({"kind": device[0], "device": device[1], "part": temp_part(label, chip),
+                              "chip": clip(chip, 32), "c": val / 1000, "warn": warn, "bad": bad})
             elif kind == "power" and power is None and "total" in label.lower():
                 power = val / 1e6
-    return {"fans": fans[:6], "temps": temps[:10], "powerW": power}
+    # Hottest first; ties keep a stable device order.
+    temps.sort(key=lambda t: (-round(t["c"]), DEVICE_ORDER.index(t["kind"]), t["device"], t["part"]))
+    return {"fans": fans[:6], "temps": temps[:12], "powerW": power}
 
 
 # ------------------------------------------------------------------------ main

@@ -33,5 +33,14 @@
   "system": "Sistema",
   "user": "Utilizador",
   "failed": "Com falha",
-  "more": "+%1"
+  "more": "+%1",
+  "dev.cpu": "CPU",
+  "dev.gpu": "GPU",
+  "dev.ssd": "SSD",
+  "dev.smc": "Sistema (SMC)",
+  "dev.ethernet": "Ethernet",
+  "dev.wifi": "Wi-Fi",
+  "dev.audio": "Amplificador de som",
+  "dev.board": "Placa",
+  "dev.other": "Sensor"
 }
