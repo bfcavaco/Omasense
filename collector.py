@@ -5,7 +5,7 @@ Reads /proc and /sys once per tick and prints one JSON object per line on
 stdout. Every Monitux window on every monitor reads the same stream, so the
 machine is sampled once, whatever the number of screens.
 
-Usage: collector.py <interval-seconds> [ping-host]
+Usage: collector.py <interval-seconds, default 5> [ping-host]
 
 Only the Python standard library is used. The only network traffic is one
 ICMP ping to ping-host every 10 seconds, and none when ping-host is "" or
@@ -22,7 +22,7 @@ import sys
 import threading
 import time
 
-INTERVAL = max(0.25, min(60.0, float(sys.argv[1]) if len(sys.argv) > 1 else 1.0))
+INTERVAL = max(0.25, min(60.0, float(sys.argv[1]) if len(sys.argv) > 1 else 5.0))
 PING_HOST = sys.argv[2] if len(sys.argv) > 2 else "1.1.1.1"
 if PING_HOST in ("", "off", "none"):
     PING_HOST = ""

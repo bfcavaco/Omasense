@@ -24,10 +24,10 @@ Item {
   // ---------------------------------------------------------------- settings
 
   readonly property var intervals: [0.5, 1, 2, 5, 10]
-  property var settings: ({ interval: 1, side: "right", ping: "1.1.1.1", screens: [], compact: false })
+  property var settings: ({ interval: 5, side: "right", ping: "1.1.1.1", screens: [], compact: false })
   readonly property real interval: {
     var v = Number(settings.interval)
-    return intervals.indexOf(v) !== -1 ? v : 1
+    return intervals.indexOf(v) !== -1 ? v : 5
   }
   readonly property string side: settings.side === "left" ? "left" : "right"
   readonly property bool compact: !!settings.compact
@@ -37,7 +37,7 @@ Item {
     var parsed = null
     try { parsed = JSON.parse(text) } catch (e) { parsed = null }
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return
-    var next = ({ interval: 1, side: "right", ping: "1.1.1.1", screens: [], compact: false })
+    var next = ({ interval: 5, side: "right", ping: "1.1.1.1", screens: [], compact: false })
     for (var k in parsed) next[k] = parsed[k]
     if (JSON.stringify(next) !== JSON.stringify(settings)) settings = next
   }

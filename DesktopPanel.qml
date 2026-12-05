@@ -49,8 +49,8 @@ PanelWindow {
   // so a sample arriving a little late never leaves the strip standing).
   // Live values glide for a little longer than one interval, so they are
   // always moving towards the latest sample and never sit still waiting.
-  readonly property int glideMs: monitux ? monitux.interval * 1000 + 150 : 1150
-  readonly property int slideMs: monitux ? monitux.interval * 1000 + 40 : 1040
+  readonly property int glideMs: monitux ? monitux.interval * 1000 + 150 : 5150
+  readonly property int slideMs: monitux ? monitux.interval * 1000 + 40 : 5040
 
   // Cards flow down the first column and wrap into a second one when the
   // screen runs out of height.

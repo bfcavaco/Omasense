@@ -45,7 +45,7 @@ and re-read live when edited by hand:
 
 ```json
 {
-  "interval": 1,
+  "interval": 5,
   "side": "right",
   "ping": "1.1.1.1",
   "screens": [],
@@ -55,7 +55,7 @@ and re-read live when edited by hand:
 
 | key | meaning |
 |-----|---------|
-| `interval` | seconds between samples: 0.5, 1, 2, 5 or 10 |
+| `interval` | seconds between samples: 0.5, 1, 2, 5 (default) or 10 |
 | `side` | `"right"` or `"left"` |
 | `ping` | host pinged every 10 s for the latency figure; `""` or `"off"` turns the ping off |
 | `screens` | output names to show on, e.g. `["DP-1"]`; empty means every monitor |
