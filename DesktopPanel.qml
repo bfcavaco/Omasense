@@ -30,18 +30,54 @@ PanelWindow {
   WlrLayershell.namespace: "bfcavaco-monitux"
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
+  // Always anchored to the left edge; the side is a distance from it, so a
+  // switch of side can slide the panel across the screen.
   anchors {
     top: true
-    right: monitux && monitux.side === "right"
-    left: monitux && monitux.side === "left"
+    left: true
   }
+  readonly property bool onRight: monitux ? monitux.side === "right" : true
+  readonly property int sideX: onRight
+    ? Math.max(edge, (screen ? screen.width : 2560) - implicitWidth - edge)
+    : edge
+  property int slideX: sideX
   margins {
     top: edge
-    right: edge
-    left: edge
+    left: slideX
+  }
+  // Glides when the side changes; settles at once when it is only the
+  // screen or the panel's own width that changed.
+  property bool shownOnRight: onRight
+  onSideXChanged: {
+    if (onRight !== shownOnRight || slideAnim.running) {
+      if (shownOnRight !== onRight) crossFade.restart()
+      shownOnRight = onRight
+      slideAnim.stop()
+      slideAnim.from = slideX
+      slideAnim.to = sideX
+      slideAnim.start()
+    } else {
+      slideX = sideX
+    }
+  }
+  // The translucent columns would show through each other where they
+  // cross, so the secondary one steps out of the way while they pass.
+  SequentialAnimation {
+    id: crossFade
+    NumberAnimation { target: colB; property: "opacity"; to: 0; duration: Style.duration(140); easing.type: Easing.OutCubic }
+    PauseAnimation { duration: Style.duration(220) }
+    NumberAnimation { target: colB; property: "opacity"; to: 1; duration: Style.duration(180); easing.type: Easing.OutCubic }
   }
 
-  implicitWidth: columns.implicitWidth
+  NumberAnimation {
+    id: slideAnim
+    target: panel
+    property: "slideX"
+    duration: Style.duration(520)
+    easing.type: Easing.InOutCubic
+  }
+
+  implicitWidth: panel.cardWidth * 2 + panel.gap
   implicitHeight: Math.max(60, colA.implicitHeight, colB.implicitHeight)
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -116,14 +152,18 @@ PanelWindow {
   onReadyChanged: scheduleRelayout()
   onFillChanged: scheduleRelayout()
 
-  Row {
+  // The main column sits against the screen edge; the two columns trade
+  // places, gliding past each other, while the panel crosses the screen.
+  Item {
     id: columns
-    spacing: panel.gap
-    // The main column sits against the screen edge.
-    layoutDirection: panel.monitux && panel.monitux.side === "right" ? Qt.RightToLeft : Qt.LeftToRight
+    width: panel.implicitWidth
+    height: panel.implicitHeight
 
     Column {
       id: colA
+      z: 1
+      x: panel.onRight ? panel.cardWidth + panel.gap : 0
+      Behavior on x { NumberAnimation { duration: Style.duration(520); easing.type: Easing.InOutCubic } }
       width: panel.cardWidth
       spacing: panel.gap
       onImplicitHeightChanged: panel.scheduleRelayout()
@@ -714,6 +754,8 @@ PanelWindow {
 
     Column {
       id: colB
+      x: panel.onRight ? 0 : panel.cardWidth + panel.gap
+      Behavior on x { NumberAnimation { duration: Style.duration(520); easing.type: Easing.InOutCubic } }
       width: panel.cardWidth
       spacing: panel.gap
       onImplicitHeightChanged: panel.scheduleRelayout()
