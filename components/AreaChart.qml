@@ -17,6 +17,7 @@ Item {
   property real floorMax: 1
   property int revision: 0
   property int slideMs: 600
+  property int glideMs: 1000
   property color gridColor: Qt.rgba(1, 1, 1, 0.06)
   property var maxLabel: null   // function(max) -> string, or null for none
   property color labelColor: "gray"
@@ -33,7 +34,7 @@ Item {
     return Fmt.niceMax(m * 1.1, floorMax)
   }
   property real shownMax: targetMax
-  Behavior on shownMax { NumberAnimation { duration: Style.duration(750); easing.type: Easing.OutExpo } }
+  Behavior on shownMax { Glide { span: chart.glideMs } }
 
   clip: true
 

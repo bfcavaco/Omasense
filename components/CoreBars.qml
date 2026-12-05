@@ -15,6 +15,7 @@ Item {
   property color labelColor: "gray"
 
   implicitHeight: 46
+  property int glideMs: 1000
 
   Row {
     id: row
@@ -45,8 +46,8 @@ Item {
           radius: 3
           height: Math.max(3, parent.height * core.load / 100)
           color: Fmt.loadColor(core.load, root.okColor, root.warnColor, root.badColor)
-          Behavior on height { NumberAnimation { duration: Style.duration(750); easing.type: Easing.OutExpo } }
-          Behavior on color { ColorAnimation { duration: Style.duration(300) } }
+          Behavior on height { Glide { span: root.glideMs } }
+          Behavior on color { ColorAnimation { duration: Style.duration(root.glideMs) } }
         }
         PlainText {
           anchors.top: parent.bottom

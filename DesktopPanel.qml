@@ -47,6 +47,9 @@ PanelWindow {
 
   // One sample's worth of scroll takes exactly one interval (plus a hair,
   // so a sample arriving a little late never leaves the strip standing).
+  // Live values glide for a little longer than one interval, so they are
+  // always moving towards the latest sample and never sit still waiting.
+  readonly property int glideMs: monitux ? monitux.interval * 1000 + 150 : 1150
   readonly property int slideMs: monitux ? monitux.interval * 1000 + 40 : 1040
 
   // Cards flow down the first column and wrap into a second one when the
@@ -176,6 +179,8 @@ PanelWindow {
         spacing: 12
 
         Ring {
+
+          glideMs: panel.glideMs
           id: cpuRing
           width: 92; height: 92
           value: panel.s ? panel.s.cpu.total : 0
@@ -186,6 +191,7 @@ PanelWindow {
           caption: panel.s ? Fmt.mhz(panel.s.cpu.freqMhz) : ""
         }
         AreaChart {
+          glideMs: panel.glideMs
           width: parent.width - cpuRing.width - 12
           height: 92
           series: [{ values: panel.h.cpu || [], color: panel.pal.blue }]
@@ -198,6 +204,8 @@ PanelWindow {
       }
 
       CoreBars {
+
+        glideMs: panel.glideMs
         width: parent.width
         values: panel.s ? panel.s.cpu.cores : []
         okColor: panel.pal.blue
@@ -250,6 +258,8 @@ PanelWindow {
         spacing: 12
 
         Ring {
+
+          glideMs: panel.glideMs
           id: gpuRing
           width: 92; height: 92
           value: gpuCard.g && gpuCard.g.util !== null ? gpuCard.g.util : 0
@@ -260,6 +270,7 @@ PanelWindow {
           caption: gpuCard.g ? Fmt.mhz(gpuCard.g.freqMhz) : ""
         }
         AreaChart {
+          glideMs: panel.glideMs
           width: parent.width - gpuRing.width - 12
           height: 92
           series: [{ values: panel.h.gpu || [], color: panel.pal.magenta }]
@@ -276,10 +287,12 @@ PanelWindow {
         width: parent.width
         readonly property real cell: width / 3
         readonly property var g: panel.s && panel.s.gpu ? panel.s.gpu : null
+        property real powerShown: g ? g.powerW : 0
+        Behavior on powerShown { Glide { span: panel.glideMs } }
         Stat {
           width: parent.cell
           label: strings.t("power")
-          value: gpuStats.g ? gpuStats.g.powerW.toFixed(1) + " W" : "—"
+          value: gpuStats.g ? gpuStats.powerShown.toFixed(1) + " W" : "—"
           labelColor: panel.pal.muted; valueColor: panel.pal.text
         }
         Stat {
@@ -310,12 +323,16 @@ PanelWindow {
       headline: panel.s ? strings.t("ofTotal").arg(Fmt.bytes(panel.s.mem.total)) : ""
 
       readonly property var m: panel.s ? panel.s.mem : null
+      property real usedShown: m ? m.used : 0
+      Behavior on usedShown { Glide { span: panel.glideMs } }
 
       Row {
         width: parent.width
         spacing: 12
 
         Ring {
+
+          glideMs: panel.glideMs
           id: memRing
           width: 92; height: 92
           value: memCard.m && memCard.m.total ? memCard.m.used / memCard.m.total * 100 : 0
@@ -323,9 +340,10 @@ PanelWindow {
           textColor: panel.pal.bright
           captionColor: panel.pal.muted
           trackColor: panel.pal.faint
-          caption: memCard.m ? Fmt.bytes(memCard.m.used) : ""
+          caption: memCard.m ? Fmt.bytes(memCard.usedShown) : ""
         }
         AreaChart {
+          glideMs: panel.glideMs
           width: parent.width - memRing.width - 12
           height: 92
           series: [{ values: panel.h.mem || [], color: panel.pal.green }]
@@ -358,6 +376,7 @@ PanelWindow {
           }
         }
         MeterBar {
+          glideMs: panel.glideMs
           width: parent.width
           value: memCard.m && memCard.m.total ? memCard.m.used / memCard.m.total : 0
           secondary: memCard.m && memCard.m.total ? Math.min(memCard.m.cached, memCard.m.total - memCard.m.used) / memCard.m.total : 0
@@ -388,6 +407,7 @@ PanelWindow {
           }
         }
         MeterBar {
+          glideMs: panel.glideMs
           width: parent.width
           value: memCard.m && memCard.m.swapTotal ? memCard.m.swapUsed / memCard.m.swapTotal : 0
           color: panel.pal.yellow
@@ -411,6 +431,10 @@ PanelWindow {
         for (var i = 0; i < n.ifaces.length; i++) if (n.ifaces[i].name === n.primary) return n.ifaces[i]
         return null
       }
+      property real rxShown: n ? n.rx : 0
+      property real txShown: n ? n.tx : 0
+      Behavior on rxShown { Glide { span: panel.glideMs } }
+      Behavior on txShown { Glide { span: panel.glideMs } }
       headline: primary ? primary.name + (primary.speed ? " · " + Fmt.rate(primary.speed * 125000) : "") : strings.t("offline")
 
       Row {
@@ -426,7 +450,7 @@ PanelWindow {
             font.pixelSize: Style.font.caption
           }
           PlainText {
-            text: netCard.n ? Fmt.rate(netCard.n.rx) : "—"
+            text: netCard.n ? Fmt.rate(netCard.rxShown) : "—"
             color: panel.pal.green
             font.pixelSize: Style.font.subtitle + 4
             font.bold: true
@@ -441,7 +465,7 @@ PanelWindow {
             font.pixelSize: Style.font.caption
           }
           PlainText {
-            text: netCard.n ? Fmt.rate(netCard.n.tx) : "—"
+            text: netCard.n ? Fmt.rate(netCard.txShown) : "—"
             color: panel.pal.blue
             font.pixelSize: Style.font.subtitle + 4
             font.bold: true
@@ -450,6 +474,8 @@ PanelWindow {
       }
 
       AreaChart {
+
+        glideMs: panel.glideMs
         width: parent.width
         height: 80
         series: [
@@ -549,9 +575,15 @@ PanelWindow {
       icon: "\u{F02CA}"
       title: strings.t("storage")
       accent: panel.pal.orange
-      headline: panel.s ? "R " + Fmt.ioRate(panel.s.io.read) + " · W " + Fmt.ioRate(panel.s.io.write) : ""
+      property real readShown: panel.s ? panel.s.io.read : 0
+      property real writeShown: panel.s ? panel.s.io.write : 0
+      Behavior on readShown { Glide { span: panel.glideMs } }
+      Behavior on writeShown { Glide { span: panel.glideMs } }
+      headline: panel.s ? "R " + Fmt.ioRate(readShown) + " · W " + Fmt.ioRate(writeShown) : ""
 
       AreaChart {
+
+        glideMs: panel.glideMs
         width: parent.width
         height: 56
         series: [
@@ -595,6 +627,7 @@ PanelWindow {
             }
           }
           MeterBar {
+            glideMs: panel.glideMs
             width: parent.width
             value: parent.frac
             color: Fmt.loadColor(parent.frac * 100, panel.pal.orange, panel.pal.warn, panel.pal.bad)
@@ -642,6 +675,7 @@ PanelWindow {
             }
           }
           MeterBar {
+            glideMs: panel.glideMs
             width: parent.width
             value: modelData.max ? modelData.rpm / modelData.max : 0
             color: panel.pal.cyan
@@ -757,6 +791,8 @@ PanelWindow {
           required property string name
           required property real cpu
           required property real mem
+          property real cpuShown: cpu
+          Behavior on cpuShown { Glide { span: panel.glideMs } }
           width: procList.width
           height: procList.rowHeight
 
@@ -769,6 +805,7 @@ PanelWindow {
             font.pixelSize: Style.font.caption
           }
           MeterBar {
+            glideMs: panel.glideMs
             anchors.left: procName.right
             anchors.leftMargin: 6
             anchors.verticalCenter: parent.verticalCenter
@@ -782,7 +819,7 @@ PanelWindow {
             anchors.right: memText.left
             anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            text: procRow.cpu.toFixed(1) + "%"
+            text: procRow.cpuShown.toFixed(1) + "%"
             color: panel.pal.text
             font.pixelSize: Style.font.caption
             font.bold: true

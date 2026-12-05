@@ -14,8 +14,10 @@ Item {
   property color textColor: "white"
   property color captionColor: "gray"
 
+  property int glideMs: 1000
+
   property real shown: Math.max(0, Math.min(100, value))
-  Behavior on shown { NumberAnimation { duration: Style.duration(750); easing.type: Easing.OutExpo } }
+  Behavior on shown { Glide { span: ring.glideMs } }
 
   implicitWidth: 92
   implicitHeight: 92
