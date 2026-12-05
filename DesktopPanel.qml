@@ -147,7 +147,8 @@ PanelWindow {
           // Only the host name shares its line with the uptime; the lines
           // under it use the card's full width.
           PlainText {
-            width: parent.width - clockCol.width - 8
+            id: hostName
+            width: parent.width - uptimeLabel.implicitWidth - uptimeValue.implicitWidth - 18
             text: panel.s ? panel.s.host : "Monitux"
             color: panel.pal.bright
             font.pixelSize: Style.font.display
@@ -167,25 +168,28 @@ PanelWindow {
           }
         }
 
-        Column {
-          id: clockCol
+        // Uptime on the host name's line, label before value, both sitting
+        // on the name's baseline so they stay clear of the model below.
+        // (Baselines are matched by offset: the name lives in the column.)
+        PlainText {
+          id: uptimeValue
           anchors.right: parent.right
-          anchors.top: parent.top
-          spacing: 2
-
-          PlainText {
-            anchors.right: parent.right
-            text: strings.t("uptime")
-            color: panel.pal.muted
-            font.pixelSize: Style.font.caption + 2
-          }
-          PlainText {
-            anchors.right: parent.right
-            text: panel.s ? Fmt.uptime(panel.s.uptime) : "—"
-            color: panel.pal.accent
-            font.pixelSize: Style.font.subtitle + 2
-            font.bold: true
-          }
+          y: hostName.y + hostName.baselineOffset - baselineOffset
+          text: panel.s ? Fmt.uptime(panel.s.uptime) : "—"
+          color: panel.pal.accent
+          font.pixelSize: Style.font.subtitle + 2
+          font.bold: true
+          elide: Text.ElideNone
+        }
+        PlainText {
+          id: uptimeLabel
+          anchors.right: uptimeValue.left
+          anchors.rightMargin: 6
+          anchors.baseline: uptimeValue.baseline
+          text: strings.t("uptime")
+          color: panel.pal.muted
+          font.pixelSize: Style.font.caption + 2
+          elide: Text.ElideNone
         }
       }
 
