@@ -25,7 +25,7 @@ Rectangle {
     anchors.centerIn: parent
     text: chip.text
     color: chip.selected ? (chip.pal.background || "black") : (chip.pal.text || "white")
-    font.pixelSize: Style.font.caption
+    font.pixelSize: Style.font.caption + 2
     font.bold: chip.selected
     elide: Text.ElideNone
   }

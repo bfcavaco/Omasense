@@ -23,6 +23,9 @@ Item {
   property color labelColor: "gray"
   property real fillTop: 0.32
 
+  // Charts with a scale label keep a strip at the top for it, so the line
+  // never runs over the text.
+  readonly property real plotTop: maxLabel !== null ? scaleLabel.implicitHeight + 4 : 2
   readonly property real step: width / Math.max(1, capacity - 1)
   readonly property real targetMax: {
     if (fixedMax > 0) return fixedMax
@@ -42,7 +45,7 @@ Item {
     var pts = []
     var n = values.length
     if (n === 0 || width <= 0 || height <= 0) return pts
-    var top = 2
+    var top = plotTop
     var h = height - top - 1
     for (var i = 0; i < n; i++) {
       var x = width + step - (n - 1 - i) * step
@@ -75,7 +78,7 @@ Item {
       required property int index
       width: chart.width
       height: 1
-      y: Math.round(chart.height * (index + 1) / 4)
+      y: Math.round(chart.plotTop + (chart.height - chart.plotTop) * index / 3)
       color: chart.gridColor
     }
   }
@@ -129,13 +132,14 @@ Item {
   }
 
   PlainText {
+    id: scaleLabel
     visible: chart.maxLabel !== null
     text: chart.maxLabel ? chart.maxLabel(chart.targetMax) : ""
     color: chart.labelColor
-    font.pixelSize: Style.font.caption
+    font.pixelSize: Style.font.caption + 2
     anchors.top: parent.top
     anchors.right: parent.right
-    anchors.margins: 2
+    anchors.rightMargin: 2
     opacity: 0.8
   }
 }

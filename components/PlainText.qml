@@ -7,7 +7,7 @@ import qs.Commons
 Text {
   textFormat: Text.PlainText
   font.family: Style.fontFamily
-  font.pixelSize: Style.font.body
+  font.pixelSize: Style.font.body + 2
   elide: Text.ElideRight
   maximumLineCount: 1
   renderType: Text.NativeRendering

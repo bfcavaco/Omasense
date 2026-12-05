@@ -18,8 +18,8 @@ PanelWindow {
   readonly property var h: monitux ? monitux.history : ({})
   readonly property var pal: monitux ? monitux.pal : ({})
   readonly property bool ready: s !== null
-  readonly property int cardWidth: 360
-  readonly property int gap: 12
+  readonly property int cardWidth: 380
+  readonly property int gap: 10
   readonly property int edge: 16
 
   visible: monitux ? monitux.showOn(screenName) : false
@@ -57,7 +57,8 @@ PanelWindow {
   Flow {
     id: flow
     flow: Flow.TopToBottom
-    height: Math.max(400, (panel.screen ? panel.screen.height : 1440) - 110)
+    // The full screen height less the margins and room for a top bar.
+    height: Math.max(400, (panel.screen ? panel.screen.height : 1440) - panel.edge * 2 - 48)
     spacing: panel.gap
     layoutDirection: panel.monitux && panel.monitux.side === "right" ? Qt.RightToLeft : Qt.LeftToRight
     width: panel.cardWidth * 2 + panel.gap
@@ -92,13 +93,13 @@ PanelWindow {
             width: parent.width
             text: panel.s ? (panel.s.board || panel.s.cpuModel) : ""
             color: panel.pal.text
-            font.pixelSize: Style.font.bodySmall
+            font.pixelSize: Style.font.bodySmall + 2
           }
           PlainText {
             width: parent.width
             text: panel.s ? panel.s.os + " · " + panel.s.kernel : ""
             color: panel.pal.muted
-            font.pixelSize: Style.font.caption
+            font.pixelSize: Style.font.caption + 2
           }
         }
 
@@ -112,13 +113,13 @@ PanelWindow {
             anchors.right: parent.right
             text: strings.t("uptime")
             color: panel.pal.muted
-            font.pixelSize: Style.font.caption
+            font.pixelSize: Style.font.caption + 2
           }
           PlainText {
             anchors.right: parent.right
             text: panel.s ? Fmt.uptime(panel.s.uptime) : "—"
             color: panel.pal.accent
-            font.pixelSize: Style.font.subtitle
+            font.pixelSize: Style.font.subtitle + 2
             font.bold: true
           }
         }
@@ -138,7 +139,7 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             text: "\u{F0450}"
             color: panel.pal.muted
-            font.pixelSize: Style.font.body
+            font.pixelSize: Style.font.body + 2
             elide: Text.ElideNone
             rightPadding: 2
           }
@@ -182,7 +183,7 @@ PanelWindow {
 
           glideMs: panel.glideMs
           id: cpuRing
-          width: 92; height: 92
+          width: 88; height: 88
           value: panel.s ? panel.s.cpu.total : 0
           color: Fmt.loadColor(value, panel.pal.blue, panel.pal.warn, panel.pal.bad)
           textColor: panel.pal.bright
@@ -193,7 +194,7 @@ PanelWindow {
         AreaChart {
           glideMs: panel.glideMs
           width: parent.width - cpuRing.width - 12
-          height: 92
+          height: 88
           series: [{ values: panel.h.cpu || [], color: panel.pal.blue }]
           fixedMax: 100
           capacity: panel.monitux ? panel.monitux.capacity - 1 : 60
@@ -261,7 +262,7 @@ PanelWindow {
 
           glideMs: panel.glideMs
           id: gpuRing
-          width: 92; height: 92
+          width: 88; height: 88
           value: gpuCard.g && gpuCard.g.util !== null ? gpuCard.g.util : 0
           color: Fmt.loadColor(value, panel.pal.magenta, panel.pal.warn, panel.pal.bad)
           textColor: panel.pal.bright
@@ -272,7 +273,7 @@ PanelWindow {
         AreaChart {
           glideMs: panel.glideMs
           width: parent.width - gpuRing.width - 12
-          height: 92
+          height: 88
           series: [{ values: panel.h.gpu || [], color: panel.pal.magenta }]
           fixedMax: 100
           capacity: panel.monitux ? panel.monitux.capacity - 1 : 60
@@ -334,7 +335,7 @@ PanelWindow {
 
           glideMs: panel.glideMs
           id: memRing
-          width: 92; height: 92
+          width: 88; height: 88
           value: memCard.m && memCard.m.total ? memCard.m.used / memCard.m.total * 100 : 0
           color: Fmt.loadColor(value, panel.pal.green, panel.pal.warn, panel.pal.bad)
           textColor: panel.pal.bright
@@ -345,7 +346,7 @@ PanelWindow {
         AreaChart {
           glideMs: panel.glideMs
           width: parent.width - memRing.width - 12
-          height: 92
+          height: 88
           series: [{ values: panel.h.mem || [], color: panel.pal.green }]
           fixedMax: 100
           capacity: panel.monitux ? panel.monitux.capacity - 1 : 60
@@ -366,13 +367,13 @@ PanelWindow {
             id: ramLabel
             text: strings.t("ram")
             color: panel.pal.text
-            font.pixelSize: Style.font.caption
+            font.pixelSize: Style.font.caption + 2
           }
           PlainText {
             anchors.right: parent.right
             text: memCard.m ? strings.t("usedCache").arg(Fmt.bytes(memCard.m.used)).arg(Fmt.bytes(memCard.m.cached)) : ""
             color: panel.pal.muted
-            font.pixelSize: Style.font.caption
+            font.pixelSize: Style.font.caption + 2
           }
         }
         MeterBar {
@@ -397,13 +398,13 @@ PanelWindow {
             id: swapLabel
             text: strings.t("swap")
             color: panel.pal.text
-            font.pixelSize: Style.font.caption
+            font.pixelSize: Style.font.caption + 2
           }
           PlainText {
             anchors.right: parent.right
             text: memCard.m ? Fmt.bytes(memCard.m.swapUsed) + " / " + Fmt.bytes(memCard.m.swapTotal) : ""
             color: panel.pal.muted
-            font.pixelSize: Style.font.caption
+            font.pixelSize: Style.font.caption + 2
           }
         }
         MeterBar {
@@ -447,12 +448,12 @@ PanelWindow {
           PlainText {
             text: "\u{F0045} " + strings.t("download")
             color: panel.pal.muted
-            font.pixelSize: Style.font.caption
+            font.pixelSize: Style.font.caption + 2
           }
           PlainText {
             text: netCard.n ? Fmt.rate(netCard.rxShown) : "—"
             color: panel.pal.green
-            font.pixelSize: Style.font.subtitle + 4
+            font.pixelSize: Style.font.subtitle + 6
             font.bold: true
           }
         }
@@ -462,12 +463,12 @@ PanelWindow {
           PlainText {
             text: "\u{F005D} " + strings.t("upload")
             color: panel.pal.muted
-            font.pixelSize: Style.font.caption
+            font.pixelSize: Style.font.caption + 2
           }
           PlainText {
             text: netCard.n ? Fmt.rate(netCard.txShown) : "—"
             color: panel.pal.blue
-            font.pixelSize: Style.font.subtitle + 4
+            font.pixelSize: Style.font.subtitle + 6
             font.bold: true
           }
         }
@@ -477,7 +478,7 @@ PanelWindow {
 
         glideMs: panel.glideMs
         width: parent.width
-        height: 80
+        height: 76
         series: [
           { values: panel.h.rx || [], color: panel.pal.green },
           { values: panel.h.tx || [], color: panel.pal.blue }
@@ -540,25 +541,26 @@ PanelWindow {
               id: ifName
               anchors.left: dot.right
               anchors.leftMargin: 6
-              width: 118
+              width: 132
               text: (modelData.wireless ? "\u{F05A9} " : "\u{F0200} ") + modelData.name
               color: panel.pal.text
-              font.pixelSize: Style.font.caption
+              font.pixelSize: Style.font.caption + 2
             }
             PlainText {
               anchors.left: ifName.right
               anchors.right: ifRates.left
               anchors.rightMargin: 6
-              text: modelData.ip || ""
+              // The main interface's address is already shown above.
+              text: modelData.name === netCard.n.primary ? "" : (modelData.ip || "")
               color: panel.pal.muted
-              font.pixelSize: Style.font.caption
+              font.pixelSize: Style.font.caption + 2
             }
             PlainText {
               id: ifRates
               anchors.right: parent.right
               text: modelData.up ? "↓ " + Fmt.rate(modelData.rx) + "  ↑ " + Fmt.rate(modelData.tx) : "—"
               color: panel.pal.muted
-              font.pixelSize: Style.font.caption
+              font.pixelSize: Style.font.caption + 2
               elide: Text.ElideNone
             }
           }
@@ -585,7 +587,7 @@ PanelWindow {
 
         glideMs: panel.glideMs
         width: parent.width
-        height: 56
+        height: 60
         series: [
           { values: panel.h.read || [], color: panel.pal.cyan },
           { values: panel.h.write || [], color: panel.pal.orange }
@@ -617,13 +619,13 @@ PanelWindow {
               width: parent.width * 0.55
               text: modelData.mount + "  " + modelData.fs
               color: panel.pal.text
-              font.pixelSize: Style.font.caption
+              font.pixelSize: Style.font.caption + 2
             }
             PlainText {
               anchors.right: parent.right
               text: Fmt.bytes(modelData.used) + " / " + Fmt.bytes(modelData.total) + "  " + Fmt.pct(parent.parent.frac * 100)
               color: panel.pal.muted
-              font.pixelSize: Style.font.caption
+              font.pixelSize: Style.font.caption + 2
             }
           }
           MeterBar {
@@ -665,13 +667,13 @@ PanelWindow {
               id: fanLabel
               text: "\u{F0210} " + modelData.label
               color: panel.pal.text
-              font.pixelSize: Style.font.caption
+              font.pixelSize: Style.font.caption + 2
             }
             PlainText {
               anchors.right: parent.right
               text: modelData.rpm + " RPM"
               color: panel.pal.muted
-              font.pixelSize: Style.font.caption
+              font.pixelSize: Style.font.caption + 2
             }
           }
           MeterBar {
@@ -705,13 +707,13 @@ PanelWindow {
               PlainText {
                 text: modelData.label
                 color: panel.pal.muted
-                font.pixelSize: Style.font.caption
+                font.pixelSize: Style.font.caption + 2
                 elide: Text.ElideNone
               }
               PlainText {
                 text: Fmt.temp(modelData.c)
                 color: Fmt.loadColor(modelData.c, panel.pal.text, panel.pal.warn, panel.pal.bad)
-                font.pixelSize: Style.font.caption
+                font.pixelSize: Style.font.caption + 2
                 font.bold: true
                 elide: Text.ElideNone
               }
@@ -762,7 +764,7 @@ PanelWindow {
       ListView {
         id: procList
         width: parent.width
-        readonly property int rowHeight: Math.round(Style.font.caption * 1.6) + 6
+        readonly property int rowHeight: Math.round((Style.font.caption + 2) * 1.6) + 4
         height: count * rowHeight
         interactive: false
         model: procModel
@@ -802,7 +804,7 @@ PanelWindow {
             width: parent.width * 0.38
             text: procRow.name
             color: panel.pal.text
-            font.pixelSize: Style.font.caption
+            font.pixelSize: Style.font.caption + 2
           }
           // Bar, percentage and memory each keep their own column: the bar
           // stops short of the percentage, whatever its width.
@@ -823,23 +825,23 @@ PanelWindow {
             anchors.right: memText.left
             anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            width: 50
+            width: 58
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideNone
             text: procRow.cpuShown.toFixed(1) + "%"
             color: panel.pal.text
-            font.pixelSize: Style.font.caption
+            font.pixelSize: Style.font.caption + 2
             font.bold: true
           }
           PlainText {
             id: memText
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: 62
+            width: 74
             horizontalAlignment: Text.AlignRight
             text: Fmt.bytes(procRow.mem)
             color: panel.pal.muted
-            font.pixelSize: Style.font.caption
+            font.pixelSize: Style.font.caption + 2
           }
         }
       }
@@ -888,7 +890,7 @@ PanelWindow {
           width: parent.width
           text: "\u{F0028}  " + modelData.name + (modelData.user ? "  (" + strings.t("user") + ")" : "")
           color: panel.pal.bad
-          font.pixelSize: Style.font.caption
+          font.pixelSize: Style.font.caption + 2
         }
       }
 
@@ -916,7 +918,7 @@ PanelWindow {
               width: Math.min(implicitWidth, parent.parent.width - 14)
               text: modelData.name
               color: panel.pal.text
-              font.pixelSize: Style.font.caption
+              font.pixelSize: Style.font.caption + 2
             }
           }
         }
@@ -924,7 +926,7 @@ PanelWindow {
           visible: svcCard.sv && svcCard.sv.running > parent.limit
           text: svcCard.sv ? strings.t("more").arg(svcCard.sv.running - parent.limit) : ""
           color: panel.pal.muted
-          font.pixelSize: Style.font.caption
+          font.pixelSize: Style.font.caption + 2
           topPadding: 3
         }
       }

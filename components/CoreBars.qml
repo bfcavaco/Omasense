@@ -14,7 +14,7 @@ Item {
   property color trackColor: Qt.rgba(1, 1, 1, 0.06)
   property color labelColor: "gray"
 
-  implicitHeight: 46
+  implicitHeight: 40
   property int glideMs: 1000
 
   Row {
@@ -55,7 +55,7 @@ Item {
           anchors.horizontalCenter: parent.horizontalCenter
           text: String(core.index)
           color: root.labelColor
-          font.pixelSize: Math.max(8, Style.font.caption - 2)
+          font.pixelSize: Math.max(8, Style.font.caption + 2 - 2)
           opacity: 0.7
         }
       }

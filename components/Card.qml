@@ -14,9 +14,9 @@ Rectangle {
   property bool ready: false
   default property alias content: body.data
 
-  readonly property int pad: 16
+  readonly property int pad: 14
 
-  width: 360
+  width: 380
   implicitHeight: column.implicitHeight + pad * 2
   height: implicitHeight
   radius: pal.radius !== undefined ? pal.radius : 16
@@ -40,7 +40,7 @@ Rectangle {
     x: card.pad
     y: card.pad
     width: card.width - card.pad * 2
-    spacing: 10
+    spacing: 8
 
     Item {
       width: parent.width
@@ -51,7 +51,7 @@ Rectangle {
         id: iconText
         text: card.icon
         color: card.accent
-        font.pixelSize: Style.font.subtitle + 2
+        font.pixelSize: Style.font.subtitle + 4
         anchors.verticalCenter: parent.verticalCenter
         elide: Text.ElideNone
       }
@@ -62,7 +62,7 @@ Rectangle {
         anchors.verticalCenter: parent.verticalCenter
         text: card.title
         color: card.pal.text || "white"
-        font.pixelSize: Style.font.subtitle
+        font.pixelSize: Style.font.subtitle + 2
         font.bold: true
         font.letterSpacing: 0.4
       }
@@ -74,14 +74,14 @@ Rectangle {
         horizontalAlignment: Text.AlignRight
         text: card.headline
         color: card.pal.muted || "gray"
-        font.pixelSize: Style.font.bodySmall
+        font.pixelSize: Style.font.bodySmall + 2
       }
     }
 
     Column {
       id: body
       width: parent.width
-      spacing: 10
+      spacing: 8
     }
   }
 }

@@ -14,13 +14,13 @@ Column {
     width: stat.width
     text: stat.label
     color: stat.labelColor
-    font.pixelSize: Style.font.caption
+    font.pixelSize: Style.font.caption + 2
   }
   PlainText {
     width: stat.width
     text: stat.value
     color: stat.valueColor
-    font.pixelSize: Style.font.bodySmall
+    font.pixelSize: Style.font.bodySmall + 2
     font.bold: true
     rightPadding: 6
   }
