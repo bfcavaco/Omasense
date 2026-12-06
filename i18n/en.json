@@ -25,7 +25,7 @@
   "noInternet": "No reply",
   "storage": "Storage",
   "sensors": "Sensors",
-  "systemPower": "%1 W system",
+  "systemPower": "system",
   "processes": "Processes",
   "procCount": "%1 total",
   "services": "Services",

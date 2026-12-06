@@ -8,6 +8,11 @@ Rectangle {
   property string icon: ""
   property string title: ""
   property string headline: ""
+  // Optional coloured glyph and value shown before the muted headline.
+  property string headlineIcon: ""
+  property color headlineIconColor: "white"
+  property string headlineValue: ""
+  property color headlineValueColor: "white"
   property color accent: "white"
   property var pal: ({})
   property int order: 0
@@ -67,14 +72,39 @@ Rectangle {
         font.letterSpacing: 0.4
       }
       PlainText {
+        id: headlineText
         anchors.right: parent.right
-        anchors.left: titleText.right
-        anchors.leftMargin: 10
         anchors.verticalCenter: parent.verticalCenter
+        width: Math.max(0, Math.min(implicitWidth,
+          parent.width - titleText.x - titleText.width - 16 - headlineExtras.width))
         horizontalAlignment: Text.AlignRight
         text: card.headline
         color: card.pal.muted || "gray"
         font.pixelSize: Style.font.bodySmall + 2
+      }
+      Row {
+        id: headlineExtras
+        anchors.right: headlineText.left
+        anchors.rightMargin: card.headline.length && width > 0 ? 6 : 0
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 6
+        PlainText {
+          anchors.verticalCenter: parent.verticalCenter
+          visible: card.headlineIcon.length > 0
+          text: card.headlineIcon
+          color: card.headlineIconColor
+          font.pixelSize: Style.font.bodySmall + 4
+          elide: Text.ElideNone
+        }
+        PlainText {
+          anchors.verticalCenter: parent.verticalCenter
+          visible: card.headlineValue.length > 0
+          text: card.headlineValue
+          color: card.headlineValueColor
+          font.pixelSize: Style.font.bodySmall + 2
+          font.bold: true
+          elide: Text.ElideNone
+        }
       }
     }
 

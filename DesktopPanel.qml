@@ -785,7 +785,17 @@ PanelWindow {
       icon: "\u{F050F}"
       title: strings.t("sensors")
       accent: panel.pal.red
-      headline: sn && sn.powerW ? "\u{F0241} " + strings.t("systemPower").arg(sn.powerW.toFixed(1)) : ""
+      // Whole-machine draw: green while near idle, red close to the
+      // supply's sustained ceiling.
+      readonly property real watts: sn && sn.powerW ? sn.powerW : 0
+      headlineIcon: watts > 0 ? "\u{F0241}" : ""
+      headlineIconColor: panel.pal.yellow
+      headlineValue: watts > 0 ? watts.toFixed(1) + " W" : ""
+      headlineValueColor: watts >= 150 ? panel.pal.red
+        : watts >= 100 ? panel.pal.orange
+        : watts >= 60 ? panel.pal.yellow
+        : panel.pal.green
+      headline: watts > 0 ? strings.t("systemPower") : ""
 
       Repeater {
         model: sensorCard.sn ? sensorCard.sn.fans : []
