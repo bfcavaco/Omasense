@@ -117,12 +117,14 @@ omarchy-shell bfcavaco.omasense openTab processes
 ## Updates
 
 When a newer version is on GitHub, an update button (a download arrow, in the
-theme's accent) appears on the overview card, left of the position button.
-It runs `omarchy plugin update bfcavaco.omasense --yes`: fast-forward only,
-validated, rolled back if validation fails. When it goes through, the shell
-reloads in place so the new version runs at once, without a restart. A
-warning sign takes its place if the update could not be applied, for example
-when the plugin folder has local changes.
+theme's accent) appears on the overview card, left of the window button. It
+takes the new version from the plugin checkout's own git (fast-forward only,
+validated with `omarchy plugin validate`) into
+`~/.local/share/omasense/releases/<commit>`, and Omasense reloads itself on
+it in place. The plugin folder is never touched, so the shell reloads nothing
+else: no blank wallpaper, no bar jumping. A warning sign takes the button's
+place if the update could not be applied. `omarchy plugin update` still works
+too, but it reloads every plugin.
 
 ```bash
 omarchy-shell bfcavaco.omasense checkUpdate   # look now

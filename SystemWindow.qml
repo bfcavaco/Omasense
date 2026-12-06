@@ -36,6 +36,9 @@ FloatingWindow {
   readonly property int coreBarsHeight: Math.round(Math.max(40, Math.min(140, height * 0.1)))
   readonly property int procRows: 20
   readonly property int svcRows: 1000
+  // The services list scrolls under the card's fixed counts, in the height
+  // the window leaves it.
+  property int svcListHeight: 300
 
   // ------------------------------------------------------------- tabs
   readonly property var tabs: ["cpu", "gpu", "memory", "network", "storage", "sensors", "processes", "services"]
@@ -64,6 +67,12 @@ FloatingWindow {
     if (tab === "cpu") {
       var area = win.height - header.y - header.height - 30
       chartBonus = Math.max(60, Math.round(area * 0.4) - ringSize - (coreBarsHeight - 40))
+      return
+    }
+    if (tab === "services") {
+      var fixed = svcCard.implicitHeight - svcCard.listBoxHeight
+      var listH = Math.max(120, Math.floor(flick.height - 32 - fixed))
+      if (Math.abs(listH - svcListHeight) >= 1) svcListHeight = listH
       return
     }
     var spare = flick.height - card.implicitHeight - 32
@@ -193,7 +202,7 @@ FloatingWindow {
         NetworkCard { id: netCard; panel: host; width: parent.width; visible: win.tab === "network"; onImplicitHeightChanged: relayoutTimer.restart() }
         StorageCard { id: diskCard; panel: host; width: parent.width; visible: win.tab === "storage"; onImplicitHeightChanged: relayoutTimer.restart() }
         SensorsCard { id: sensorCard; panel: host; width: parent.width; visible: win.tab === "sensors" }
-        ServicesCard { id: svcCard; panel: host; width: parent.width; visible: win.tab === "services" }
+        ServicesCard { id: svcCard; panel: host; width: parent.width; visible: win.tab === "services"; onImplicitHeightChanged: relayoutTimer.restart() }
       }
     }
 

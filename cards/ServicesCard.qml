@@ -59,7 +59,26 @@ Card {
     }
   }
 
+  // The window gives the list a set height (svcListHeight) and scrolls it
+  // under the fixed counts; on the desktop it takes the rows it has.
+  readonly property bool scrolls: !!panel.svcListHeight && panel.svcListHeight > 0
+  readonly property real listBoxHeight: listBox.height
+  Item {
+    id: listBox
+    width: parent.width
+    height: svcCard.scrolls ? panel.svcListHeight : svcColumn.implicitHeight
+    clip: svcCard.scrolls
+
+    Flickable {
+      id: svcFlick
+      anchors.fill: parent
+      contentWidth: width
+      contentHeight: svcColumn.implicitHeight
+      interactive: svcCard.scrolls
+      boundsBehavior: Flickable.StopAtBounds
+
   Column {
+    id: svcColumn
     width: parent.width
     spacing: 0
 
@@ -91,6 +110,7 @@ Card {
           anchors.left: svcName.right
           anchors.leftMargin: 10
           anchors.right: parent.right
+          anchors.rightMargin: svcCard.scrolls ? 8 : 0
           anchors.verticalCenter: parent.verticalCenter
           horizontalAlignment: Text.AlignRight
           // Some units' description only repeats their name.
@@ -99,6 +119,19 @@ Card {
           font.pixelSize: Style.font.caption + 2
         }
       }
+    }
+  }
+    }
+
+    // A thin scroll indicator, as in the process table.
+    Rectangle {
+      visible: svcCard.scrolls && svcFlick.contentHeight > svcFlick.height
+      anchors.right: parent.right
+      width: 3
+      radius: 1.5
+      color: Qt.rgba(1, 1, 1, 0.18)
+      y: svcFlick.visibleArea.yPosition * svcFlick.height
+      height: Math.max(20, svcFlick.visibleArea.heightRatio * svcFlick.height)
     }
   }
 
