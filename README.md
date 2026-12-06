@@ -100,10 +100,13 @@ The window button on the overview card (left of the position button) opens
 Omasense as an ordinary window: every card in its own tab, plus a process
 table. The table lists every process, sorts by any column (click the header,
 again to reverse), and searches name, command, user or PID (`/` or Ctrl+F).
-Your own processes can be terminated (SIGTERM) or force quit (SIGKILL), each
-after a confirmation; other users' and system processes are shown only.
-Delete terminates the selected process and Shift+Delete forces it. Ctrl+Tab
-and Ctrl+1–8 switch tabs.
+Your own processes can be paused (SIGSTOP), resumed (SIGCONT), terminated
+(SIGTERM) or force quit (SIGKILL), and every one of these asks for a
+confirmation first; other users' and system processes are shown only. The
+shell, Hyprland and Omasense itself can't be paused. P pauses or resumes the
+selected process, Delete terminates it and Shift+Delete forces it; Enter
+confirms and Esc cancels. Terminating a paused process resumes it so it can
+exit. Ctrl+Tab and Ctrl+1–8 switch tabs.
 
 ```bash
 omarchy-shell bfcavaco.omasense toggleWindow

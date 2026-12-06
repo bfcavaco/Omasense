@@ -7,7 +7,8 @@ import "components/Fmt.js" as Fmt
 
 // Every process in a sortable, searchable table. The user's own processes
 // can be asked to stop (SIGTERM) or stopped outright (SIGKILL), after a
-// confirmation; other users' and the system's processes are shown only.
+// confirmation, and paused (SIGSTOP) and resumed (SIGCONT); other users'
+// and the system's processes are shown only.
 Item {
   id: table
 
@@ -36,7 +37,7 @@ Item {
     id: lister
     running: table.active && !!table.omasense
     command: ["python3", "-I", (table.omasense ? table.omasense.pluginDir : "") + "/collector.py",
-              "procs", String(table.omasense ? Math.max(1, Math.min(5, table.omasense.interval)) : 2)]
+              "procs", String(table.omasense ? Math.max(1, Math.min(2, table.omasense.interval)) : 2)]
     stdout: SplitParser {
       splitMarker: "\n"
       onRead: data => {
@@ -79,11 +80,34 @@ Item {
 
   // ------------------------------------------------------------ signals
 
+  // Pausing these would freeze the screen (Hyprland) or this very window
+  // and its Resume button (the shell, and the collectors feeding it).
+  function protectedFromPause(r) {
+    return r.name === "Hyprland" || r.name === "quickshell" || r.name === "qs"
+        || r.cmd.indexOf("omarchy/shell") !== -1 || r.cmd.indexOf("/collector.py") !== -1
+  }
+  readonly property int pausedCount: {
+    var n = 0
+    for (var i = 0; i < rows.length; i++) if (rows[i].mine && rows[i].state === "T") n++
+    return n
+  }
+
   function ask(signal) {
     var r = selected
     if (!r || !r.mine) return
     status = ""
     confirm = { pid: r.pid, name: r.name, signal: signal }
+  }
+
+  // Every signal is confirmed first, pause and resume included.
+  function togglePause() {
+    var r = selected
+    if (!r || !r.mine) return
+    if (r.state !== "T" && protectedFromPause(r)) {
+      setStatus(strings.t("proc.protected").arg(r.name), true)
+      return
+    }
+    ask(r.state === "T" ? "CONT" : "STOP")
   }
 
   function send() {
@@ -96,10 +120,26 @@ Item {
       setStatus(strings.t("proc.gone").arg(c.name), true)
       return
     }
+    // A paused process holds SIGTERM until it runs again, so a terminate
+    // on one is followed by a resume.
+    c.wasPaused = r.state === "T"
     killer.target = c
     killer.command = ["kill", "-s", c.signal, String(c.pid)]
     killer.running = true
   }
+
+  function markState(pid, state) {
+    var next = rows.map(function(r) {
+      if (r.pid !== pid) return r
+      var c = {}
+      for (var k in r) c[k] = r[k]
+      c.state = state
+      return c
+    })
+    rows = next
+  }
+
+  Process { id: resumer }
 
   function setStatus(text, bad) {
     status = text
@@ -115,7 +155,14 @@ Item {
       var t = killer.target
       if (!t) return
       if (code === 0) {
-        table.setStatus(strings.t(t.signal === "KILL" ? "proc.killed" : "proc.termSent").arg(t.name).arg(t.pid), false)
+        if (t.signal === "TERM" && t.wasPaused) {
+          resumer.command = ["kill", "-s", "CONT", String(t.pid)]
+          resumer.running = true
+        }
+        // Show the new state at once rather than at the next listing.
+        if (t.signal === "STOP" || t.signal === "CONT") table.markState(t.pid, t.signal === "STOP" ? "T" : "S")
+        var done = { KILL: "proc.killed", TERM: "proc.termSent", STOP: "proc.paused", CONT: "proc.resumed" }
+        table.setStatus(strings.t(done[t.signal]).arg(t.name).arg(t.pid), false)
         if (t.signal === "TERM") { stillCheck.target = t; stillCheck.restart() }
       } else {
         table.setStatus(strings.t("proc.failed").arg(t.name) + (killErr.text ? " — " + killErr.text.trim().slice(0, 120) : ""), true)
@@ -143,6 +190,8 @@ Item {
       table.confirm = null; event.accepted = true
     } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && table.confirm) {
       table.send(); event.accepted = true
+    } else if (event.key === Qt.Key_P && !(event.modifiers & Qt.ControlModifier)) {
+      table.togglePause(); event.accepted = true
     } else if (event.key === Qt.Key_Delete) {
       table.ask(event.modifiers & Qt.ShiftModifier ? "KILL" : "TERM"); event.accepted = true
     } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
@@ -156,6 +205,7 @@ Item {
     }
   }
   onActiveChanged: if (active) forceActiveFocus()
+  Component.onCompleted: if (active) forceActiveFocus()
 
   // ------------------------------------------------------------ toolbar
 
@@ -237,6 +287,7 @@ Item {
     anchors.right: parent.right
     anchors.verticalCenter: toolbar.verticalCenter
     text: strings.t("proc.count").arg(table.view.length).arg(table.rows.length)
+        + (table.pausedCount ? " · " + strings.t("proc.pausedCount").arg(table.pausedCount) : "")
     color: table.pal.muted || "gray"
     font.pixelSize: table.fontPx
     elide: Text.ElideNone
@@ -323,7 +374,15 @@ Item {
           Cell { width: 84; text: Fmt.bytes(rowItem.modelData.mem); color: rowItem.fg }
           Cell { width: 64; text: rowItem.modelData.memPct.toFixed(1) + "%"; color: table.pal.muted || "gray" }
           Cell { width: 72; text: String(rowItem.modelData.threads); color: table.pal.muted || "gray" }
-          Cell { width: 76; text: rowItem.modelData.state; color: table.pal.muted || "gray"; alignRight: false; leftPad: 16 }
+          Cell {
+            width: 76
+            readonly property bool paused: rowItem.modelData.state === "T"
+            text: paused ? "\u{F03E4} " + strings.t("proc.pausedState") : rowItem.modelData.state
+            color: paused ? (table.pal.warn || "orange") : (table.pal.muted || "gray")
+            bold: paused
+            alignRight: false
+            leftPad: 16
+          }
         }
 
         MouseArea {
@@ -366,6 +425,14 @@ Item {
       spacing: 6
       visible: !table.confirm
       Chip {
+        readonly property bool paused: !!(table.selected && table.selected.state === "T")
+        pal: table.pal
+        enabled: !!(table.selected && table.selected.mine && (paused || !table.protectedFromPause(table.selected)))
+        opacity: enabled ? 1 : 0.4
+        text: paused ? "\u{F040A} " + strings.t("proc.resume") : "\u{F03E4} " + strings.t("proc.pause")
+        onClicked: table.togglePause()
+      }
+      Chip {
         pal: table.pal
         enabled: !!(table.selected && table.selected.mine)
         opacity: enabled ? 1 : 0.4
@@ -402,7 +469,8 @@ Item {
       PlainText {
         anchors.verticalCenter: parent.verticalCenter
         text: table.confirm
-          ? strings.t(table.confirm.signal === "KILL" ? "proc.confirmKill" : "proc.confirmTerm").arg(table.confirm.name).arg(table.confirm.pid)
+          ? strings.t({ KILL: "proc.confirmKill", TERM: "proc.confirmTerm", STOP: "proc.confirmStop", CONT: "proc.confirmCont" }[table.confirm.signal])
+              .arg(table.confirm.name).arg(table.confirm.pid)
           : ""
         color: table.pal.text || "white"
         font.pixelSize: table.fontPx
@@ -419,11 +487,14 @@ Item {
         width: goLabel.implicitWidth + 20
         height: goLabel.implicitHeight + 8
         radius: height / 2
-        color: goMouse.containsMouse ? Qt.lighter(table.pal.bad || "red", 1.15) : (table.pal.bad || "red")
+        readonly property color base: table.confirm && (table.confirm.signal === "STOP" || table.confirm.signal === "CONT")
+          ? (table.pal.warn || "orange") : (table.pal.bad || "red")
+        color: goMouse.containsMouse ? Qt.lighter(base, 1.15) : base
         PlainText {
           id: goLabel
           anchors.centerIn: parent
-          text: table.confirm && table.confirm.signal === "KILL" ? strings.t("proc.force") : strings.t("proc.terminate")
+          text: !table.confirm ? ""
+              : strings.t({ KILL: "proc.force", TERM: "proc.terminate", STOP: "proc.pause", CONT: "proc.resume" }[table.confirm.signal])
           color: table.pal.background || "black"
           font.pixelSize: table.fontPx
           font.bold: true

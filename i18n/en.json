@@ -84,8 +84,17 @@
   "proc.gone": "%1 is no longer running",
   "proc.stillRunning": "%1 is still running; use Force quit",
   "proc.notYours": "Belongs to %1, shown only",
-  "proc.hint": "Select a process. Delete terminates, Shift+Delete forces, / searches.",
+  "proc.hint": "Select a process. P pauses or resumes, Delete terminates, Shift+Delete forces, / searches.",
   "core": "Core %1",
   "core.P": "Performance",
-  "core.E": "Efficiency"
+  "core.E": "Efficiency",
+  "proc.pause": "Pause",
+  "proc.resume": "Resume",
+  "proc.paused": "Paused %1 (PID %2)",
+  "proc.resumed": "Resumed %1 (PID %2)",
+  "proc.protected": "%1 can't be paused: it would freeze the desktop or this window",
+  "proc.pausedCount": "%1 paused",
+  "proc.pausedState": "paused",
+  "proc.confirmStop": "Pause %1 (PID %2)? It stays frozen until resumed.",
+  "proc.confirmCont": "Resume %1 (PID %2)?"
 }

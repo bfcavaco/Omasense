@@ -84,8 +84,17 @@
   "proc.gone": "%1 já não está a correr",
   "proc.stillRunning": "%1 continua a correr; usa Forçar",
   "proc.notYours": "Pertence a %1, só para ver",
-  "proc.hint": "Seleciona um processo. Delete termina, Shift+Delete força, / procura.",
+  "proc.hint": "Seleciona um processo. P pausa ou retoma, Delete termina, Shift+Delete força, / procura.",
   "core": "Núcleo %1",
   "core.P": "Desempenho",
-  "core.E": "Eficiência"
+  "core.E": "Eficiência",
+  "proc.pause": "Pausar",
+  "proc.resume": "Retomar",
+  "proc.paused": "%1 (PID %2) em pausa",
+  "proc.resumed": "%1 (PID %2) retomado",
+  "proc.protected": "%1 não pode ser pausado: congelava o ambiente de trabalho ou esta janela",
+  "proc.pausedCount": "%1 em pausa",
+  "proc.pausedState": "pausa",
+  "proc.confirmStop": "Pausar %1 (PID %2)? Fica congelado até o retomares.",
+  "proc.confirmCont": "Retomar %1 (PID %2)?"
 }
