@@ -30,7 +30,7 @@ Card {
 
       glideMs: panel.glideMs
       id: cpuRing
-      width: 88; height: 88
+      width: panel.ringSize || 88; height: width
       anchors.verticalCenter: parent.verticalCenter
       value: panel.s ? panel.s.cpu.total : 0
       color: Fmt.loadColor(value, panel.pal.blue, panel.pal.warn, panel.pal.bad)
@@ -42,7 +42,7 @@ Card {
     AreaChart {
       glideMs: panel.glideMs
       width: parent.width - cpuRing.width - 12
-      height: 88 + panel.chartBonus
+      height: (panel.ringSize || 88) + panel.chartBonus
       series: [{ values: panel.h.cpu || [], color: panel.pal.blue }]
       fixedMax: 100
       capacity: panel.omasense ? panel.omasense.capacity - 1 : 60

@@ -34,7 +34,7 @@ Card {
 
       glideMs: panel.glideMs
       id: gpuRing
-      width: 88; height: 88
+      width: panel.ringSize || 88; height: width
       anchors.verticalCenter: parent.verticalCenter
       value: gpuCard.g && gpuCard.g.util !== null ? gpuCard.g.util : 0
       color: Fmt.loadColor(value, panel.pal.magenta, panel.pal.warn, panel.pal.bad)
@@ -46,7 +46,7 @@ Card {
     AreaChart {
       glideMs: panel.glideMs
       width: parent.width - gpuRing.width - 12
-      height: 88 + panel.chartBonus
+      height: (panel.ringSize || 88) + panel.chartBonus
       series: [{ values: panel.h.gpu || [], color: panel.pal.magenta }]
       fixedMax: 100
       capacity: panel.omasense ? panel.omasense.capacity - 1 : 60

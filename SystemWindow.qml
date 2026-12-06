@@ -26,6 +26,12 @@ FloatingWindow {
   function dur(ms) { return animate ? Style.duration(ms) : 0 }
   function cardOn(key) { return true }
   property int chartBonus: 120
+  // Gauges grow with the window: the desktop size up to about twice it.
+  readonly property int ringSize: Math.round(Math.max(88, Math.min(180, cardHolder.width * 0.14)))
+  // Per-core cards, one per row: the gauge a little larger than on the
+  // desktop, its chart the full width beside it.
+  readonly property int coreRing: Math.round(Math.max(84, Math.min(110, cardHolder.width * 0.05)))
+  readonly property int coreChart: Math.max(50, coreRing - 26)
   readonly property int procRows: 20
   readonly property int svcRows: 1000
 
@@ -52,13 +58,12 @@ FloatingWindow {
     var card = current()
     if (!card || !ready) return
     // The CPU tab lists every core under the overall card, so its chart
-    // keeps a set height and the list scrolls.
-    if (tab === "cpu") { chartBonus = 100; return }
+    // takes a share of the height and the list scrolls.
+    if (tab === "cpu") { chartBonus = Math.max(100, Math.round(flick.height * 0.4) - ringSize); return }
     var spare = flick.height - card.implicitHeight - 32
     var charts = tab === "network" || tab === "storage" || tab === "cpu" || tab === "gpu" || tab === "memory"
     if (!charts) return
-    // Up to a point: past it a taller chart shows nothing more.
-    var bonus = Math.max(40, Math.min(260, Math.floor(chartBonus + spare)))
+    var bonus = Math.max(40, Math.floor(chartBonus + spare))
     if (Math.abs(bonus - chartBonus) >= 1) chartBonus = bonus
   }
   function current() {
@@ -68,6 +73,8 @@ FloatingWindow {
   Timer { id: relayoutTimer; interval: 60; onTriggered: win.relayout() }
   onTabChanged: relayoutTimer.restart()
   onHeightChanged: relayoutTimer.restart()
+  onWidthChanged: relayoutTimer.restart()
+  onRingSizeChanged: relayoutTimer.restart()
   onReadyChanged: relayoutTimer.restart()
 
   FocusScope {
@@ -137,31 +144,28 @@ FloatingWindow {
 
       Item {
         id: cardHolder
-        width: Math.min(flick.width - 40, 900)
+        width: flick.width - 40
         x: (flick.width - width) / 2
         height: win.current() ? win.current().height : 0
 
-        // Overall CPU on top, then one card per core: in two columns when
-        // there is room.
+        // Overall CPU on top, then one card per core, each on its own row.
         Column {
           id: cpuTab
           width: parent.width
           spacing: 10
           visible: win.tab === "cpu"
           CpuCard { id: cpuCard; panel: host; width: parent.width; visible: true }
-          Grid {
-            id: coreGrid
+          Column {
+            id: coreList
             width: parent.width
-            columns: width >= 780 ? 2 : 1
-            columnSpacing: 10
-            rowSpacing: 10
+            spacing: 10
             Repeater {
               model: win.s && win.s.cpu.cores ? win.s.cpu.cores.length : 0
               CoreCard {
                 required property int index
                 panel: host
                 coreIndex: index
-                width: (coreGrid.width - (coreGrid.columns - 1) * coreGrid.columnSpacing) / coreGrid.columns
+                width: coreList.width
               }
             }
           }

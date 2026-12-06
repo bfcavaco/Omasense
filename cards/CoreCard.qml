@@ -29,10 +29,10 @@ Card {
 
     Ring {
       id: ring
-      width: 84; height: 84
+      width: panel.coreRing || 84; height: width
       anchors.verticalCenter: parent.verticalCenter
       glideMs: panel.glideMs
-      thickness: 6
+      thickness: Math.max(6, Math.round(width * 0.07))
       value: core.load
       color: Fmt.loadColor(value, core.tint, panel.pal.warn, panel.pal.bad)
       textColor: panel.pal.bright
@@ -69,7 +69,7 @@ Card {
       }
       AreaChart {
         width: parent.width
-        height: 50
+        height: panel.coreChart || 50
         glideMs: panel.glideMs
         series: [{ values: panel.h.cores && panel.h.cores[core.coreIndex] ? panel.h.cores[core.coreIndex] : [], color: core.tint }]
         fixedMax: 100

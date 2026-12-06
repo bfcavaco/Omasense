@@ -34,7 +34,7 @@ Card {
 
       glideMs: panel.glideMs
       id: memRing
-      width: 88; height: 88
+      width: panel.ringSize || 88; height: width
       anchors.verticalCenter: parent.verticalCenter
       value: memCard.m && memCard.m.total ? memCard.m.used / memCard.m.total * 100 : 0
       color: Fmt.loadColor(value, panel.pal.green, panel.pal.warn, panel.pal.bad)
@@ -46,7 +46,7 @@ Card {
     AreaChart {
       glideMs: panel.glideMs
       width: parent.width - memRing.width - 12
-      height: 88 + panel.chartBonus
+      height: (panel.ringSize || 88) + panel.chartBonus
       series: [{ values: panel.h.mem || [], color: panel.pal.green }]
       fixedMax: 100
       capacity: panel.omasense ? panel.omasense.capacity - 1 : 60

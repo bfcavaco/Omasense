@@ -9,7 +9,8 @@ Item {
   property real value: 0
   property color color: "white"
   property color trackColor: Qt.rgba(1, 1, 1, 0.08)
-  property real thickness: 7
+  // 7 px at the desktop size, and in step when the gauge is drawn larger.
+  property real thickness: Math.max(4, Math.round(width * 0.08))
   property string caption: ""
   property color textColor: "white"
   property color captionColor: "gray"
@@ -70,7 +71,7 @@ Item {
       anchors.horizontalCenter: parent.horizontalCenter
       text: ring.caption
       color: ring.captionColor
-      font.pixelSize: Style.font.caption
+      font.pixelSize: Math.max(Style.font.caption, Math.round(ring.width * 0.12))
       visible: text.length > 0
     }
   }
