@@ -32,6 +32,8 @@ FloatingWindow {
   // desktop, its chart the full width beside it.
   readonly property int coreRing: Math.round(Math.max(84, Math.min(110, cardHolder.width * 0.05)))
   readonly property int coreChart: Math.max(50, coreRing - 26)
+  // The per-core bars of the overall CPU card, about a tenth of the window.
+  readonly property int coreBarsHeight: Math.round(Math.max(40, Math.min(140, height * 0.1)))
   readonly property int procRows: 20
   readonly property int svcRows: 1000
 
@@ -61,7 +63,7 @@ FloatingWindow {
     // share of the height, and the core list scrolls below it.
     if (tab === "cpu") {
       var area = win.height - header.y - header.height - 30
-      chartBonus = Math.max(60, Math.round(area * 0.4) - ringSize)
+      chartBonus = Math.max(60, Math.round(area * 0.4) - ringSize - (coreBarsHeight - 40))
       return
     }
     var spare = flick.height - card.implicitHeight - 32
@@ -79,6 +81,7 @@ FloatingWindow {
   onHeightChanged: relayoutTimer.restart()
   onWidthChanged: relayoutTimer.restart()
   onRingSizeChanged: relayoutTimer.restart()
+  onCoreBarsHeightChanged: relayoutTimer.restart()
   onReadyChanged: relayoutTimer.restart()
 
   FocusScope {

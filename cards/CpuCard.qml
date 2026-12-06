@@ -56,6 +56,8 @@ Card {
 
     glideMs: panel.glideMs
     width: parent.width
+    // Taller in the window, where there is room.
+    height: panel.coreBarsHeight || implicitHeight
     values: panel.s ? panel.s.cpu.cores : []
     okColor: panel.pal.blue
     warnColor: panel.pal.warn
