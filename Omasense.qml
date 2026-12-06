@@ -25,7 +25,7 @@ Item {
   // ---------------------------------------------------------------- settings
 
   readonly property var intervals: [0.5, 1, 2, 5, 10]
-  readonly property var defaults: ({ interval: 5, side: "right", ping: "1.1.1.1", screens: [], compact: false, animations: true, opacity: 0.78, blur: true, autostart: true, hidden: [] })
+  readonly property var defaults: ({ interval: 5, side: "right", ping: "1.1.1.1", screens: [], compact: false, animations: true, opacity: 0.78, blur: true, autostart: true, hidden: [], updates: true })
   property var settings: defaults
   readonly property real interval: {
     var v = Number(settings.interval)
@@ -41,6 +41,7 @@ Item {
   }
   readonly property bool blur: settings.blur !== false
   readonly property bool autostart: settings.autostart !== false
+  readonly property bool checkUpdates: settings.updates !== false
   readonly property var hiddenCards: Array.isArray(settings.hidden) ? settings.hidden : []
   function cardShown(key) { return hiddenCards.indexOf(key) === -1 }
   function toggleCard(key) {
@@ -88,12 +89,95 @@ Item {
     if (persist !== false) settingsFile.setText(JSON.stringify(next, null, 2) + "\n")
   }
 
-  // omarchy-shell bfcavaco.omasense show | hide | toggle
+  // omarchy-shell bfcavaco.omasense show | hide | toggle | checkUpdate | update
   ShellIpc {
     target: "bfcavaco.omasense"
     function show() { root.shown = true }
     function hide() { root.shown = false }
     function toggle() { root.shown = !root.shown }
+    function checkUpdate() { root.checkForUpdate() }
+    function update() { root.applyUpdate() }
+  }
+
+  // --------------------------------------------------------------- updates
+  //
+  // Installed with `omarchy plugin add`, the plugin folder is a git clone.
+  // Every few hours it asks GitHub for the latest commit; when that commit
+  // is ahead of the installed one, the overview card offers an update,
+  // which `omarchy plugin update` applies (fast-forward only, validated,
+  // rolled back on failure, plugins reloaded).
+
+  readonly property string pluginId: "bfcavaco.omasense"
+  // "idle", "checking", "available", "updating" or "failed".
+  property string updateState: "idle"
+  property int updateCount: 0
+
+  readonly property string updateCheckScript: [
+    "dir=$1",
+    "[ -d \"$dir/.git\" ] || exit 3",
+    "export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -oBatchMode=yes'",
+    "timeout 60 git -C \"$dir\" fetch --quiet origin HEAD || exit 2",
+    "head=$(git -C \"$dir\" rev-parse HEAD) || exit 2",
+    "new=$(git -C \"$dir\" rev-parse FETCH_HEAD) || exit 2",
+    "[ \"$head\" = \"$new\" ] && { echo 0; exit 0; }",
+    // A local checkout ahead of GitHub (unpushed work) is not an update.
+    "git -C \"$dir\" merge-base --is-ancestor HEAD FETCH_HEAD || { echo 0; exit 0; }",
+    "git -C \"$dir\" rev-list --count HEAD..FETCH_HEAD"
+  ].join("\n")
+
+  function checkForUpdate() {
+    if (updateState === "updating" || updateCheck.running) return
+    updateCheck.running = true
+  }
+
+  function applyUpdate() {
+    if (updateState === "updating" || updater.running) return
+    updateState = "updating"
+    updater.running = true
+  }
+
+  Process {
+    id: updateCheck
+    command: ["bash", "-c", root.updateCheckScript, "omasense-update-check", root.pluginDir]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        var n = parseInt(text.trim(), 10)
+        if (isNaN(n)) return
+        root.updateCount = n
+        if (root.updateState !== "updating") root.updateState = n > 0 ? "available" : "idle"
+      }
+    }
+  }
+
+  Process {
+    id: updater
+    command: ["omarchy-plugin-update", root.pluginId, "--yes"]
+    stderr: StdioCollector {
+      onStreamFinished: if (text.length) console.warn("omasense update:", text.slice(0, 2000))
+    }
+    // Success reloads the plugins, and this object with them; still here
+    // means it did not go through (local changes, network, validation).
+    onExited: (code, status) => {
+      if (code === 0) {
+        root.updateState = "idle"
+        root.updateCount = 0
+      } else {
+        root.updateState = "failed"
+      }
+    }
+  }
+
+  // First look shortly after start, then every six hours.
+  Timer {
+    interval: 45 * 1000
+    running: root.checkUpdates
+    onTriggered: root.checkForUpdate()
+  }
+  Timer {
+    interval: 6 * 60 * 60 * 1000
+    running: root.checkUpdates
+    repeat: true
+    onTriggered: root.checkForUpdate()
   }
 
   function showOn(name) {

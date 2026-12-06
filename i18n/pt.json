@@ -57,5 +57,9 @@
   "set.position": "Posição",
   "set.left": "Esquerda",
   "set.right": "Direita",
-  "set.cards": "Cartões"
+  "set.cards": "Cartões",
+  "update": "Atualizar",
+  "updating": "A atualizar…",
+  "updateFailed": "Falhou",
+  "set.updates": "Procurar atualizações"
 }

@@ -365,6 +365,17 @@ PanelWindow {
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           spacing: 5
+          // Shown only while there is a newer version on GitHub.
+          Chip {
+            readonly property string st: panel.omasense ? panel.omasense.updateState : "idle"
+            visible: st === "available" || st === "updating" || st === "failed"
+            pal: panel.pal
+            selected: st === "available"
+            // Icon only: the cadence chips leave no room for a word. Accent
+            // fill while an update waits, a warning sign if one failed.
+            text: st === "failed" ? "\u{F0026}" : st === "updating" ? "\u{F0450}" : "\u{F06B0}"
+            onClicked: if (st !== "updating") panel.omasense.applyUpdate()
+          }
           Chip {
             pal: panel.pal
             text: panel.omasense && panel.omasense.side === "right" ? "\u{F10AA}" : "\u{F10AB}"
@@ -445,6 +456,14 @@ PanelWindow {
               pal: panel.pal
               checked: panel.omasense ? panel.omasense.autostart : true
               onToggled: value => panel.omasense.updateSetting("autostart", value)
+            }
+          }
+          SettingRow {
+            label: strings.t("set.updates")
+            Toggle {
+              pal: panel.pal
+              checked: panel.omasense ? panel.omasense.checkUpdates : true
+              onToggled: value => panel.omasense.updateSetting("updates", value)
             }
           }
           SettingRow {

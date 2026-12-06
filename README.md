@@ -75,7 +75,8 @@ and re-read live when edited by hand:
   "opacity": 0.78,
   "blur": true,
   "autostart": true,
-  "hidden": []
+  "hidden": [],
+  "updates": true
 }
 ```
 
@@ -90,13 +91,28 @@ and re-read live when edited by hand:
 | `opacity` | card opacity, 0.2 to 1 (the settings show it as transparency) |
 | `blur` | frosted glass behind the cards (needs the layer rules above) |
 | `autostart` | `false` starts hidden at login; show it with `omarchy-shell bfcavaco.omasense show` |
+| `updates` | check GitHub for a newer version every 6 hours and offer it on the overview card |
 | `hidden` | cards to leave out: `cpu`, `gpu`, `memory`, `network`, `storage`, `sensors`, `processes`, `services` |
+
+## Updates
+
+When a newer version is on GitHub, an update button (circular arrows, in the
+theme's accent) appears on the overview card, left of the position button.
+It runs `omarchy plugin update bfcavaco.omasense --yes`: fast-forward only,
+validated, rolled back if validation fails, then the plugins reload. A
+warning sign takes its place if the update could not be applied, for example
+when the plugin folder has local changes.
 
 ## Privacy and network
 
 All figures come from `/proc`, `/sys`, `systemctl` and `ip` on your own
-machine. The only network traffic is one ICMP ping every 10 seconds to the
-`ping` host (default `1.1.1.1`), which you can turn off.
+machine. The network traffic is:
+
+- one ICMP ping every 10 seconds to the `ping` host (default `1.1.1.1`), which
+  you can turn off;
+- a `git fetch` of this repository from GitHub 45 seconds after start and
+  then every 6 hours, to look for updates; turn it off with "Check for
+  updates" in the settings or `"updates": false`.
 
 ## How it works
 

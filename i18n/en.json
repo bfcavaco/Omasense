@@ -57,5 +57,9 @@
   "set.position": "Position",
   "set.left": "Left",
   "set.right": "Right",
-  "set.cards": "Cards"
+  "set.cards": "Cards",
+  "update": "Update",
+  "updating": "Updating…",
+  "updateFailed": "Update failed",
+  "set.updates": "Check for updates"
 }
