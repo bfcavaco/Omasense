@@ -21,9 +21,21 @@ Rectangle {
   scale: mouse.pressed ? 0.96 : 1
   Behavior on scale { NumberAnimation { duration: dur(120); easing.type: Easing.OutCubic } }
 
+  // A lone icon glyph sits high in its text box (icon fonts put the ink
+  // above the text's centre), so an icon-only chip centres the ink itself.
+  readonly property bool iconOnly: text.length > 0 && text.length <= 2 && text.charCodeAt(0) >= 0xD800
+  TextMetrics {
+    id: ink
+    font: label.font
+    text: chip.text
+  }
+
   PlainText {
     id: label
-    anchors.centerIn: parent
+    anchors.horizontalCenter: chip.iconOnly ? undefined : parent.horizontalCenter
+    anchors.verticalCenter: chip.iconOnly ? undefined : parent.verticalCenter
+    x: chip.iconOnly ? Math.round(chip.width / 2 - (ink.tightBoundingRect.x + ink.tightBoundingRect.width / 2)) : 0
+    y: chip.iconOnly ? Math.round(chip.height / 2 - (baselineOffset + ink.tightBoundingRect.y + ink.tightBoundingRect.height / 2)) : 0
     text: chip.text
     color: chip.selected ? (chip.pal.background || "black") : (chip.pal.text || "white")
     font.pixelSize: Style.font.caption + 2

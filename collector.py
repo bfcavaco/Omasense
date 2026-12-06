@@ -723,6 +723,13 @@ def main():
 
     prev_cpu = cpu_times()
     clusters = cpu_clusters()
+    core_kinds = [""] * (os.cpu_count() or 0)
+    for kind, ids in clusters:
+        for i in ids:
+            if i < len(core_kinds):
+                core_kinds[i] = kind
+    if not clusters:
+        core_kinds = []
     prev_net = net_counters()
     prev_io = disk_io(pdisks)
     prev_t = time.monotonic()
@@ -788,6 +795,8 @@ def main():
                 "cores": per[1:],
                 "freqMhz": sum(x for x in freqs if x) / max(1, sum(1 for x in freqs if x)),
                 "clusters": groups,
+                # "P" or "E" for each core, in core order; empty on uniform CPUs.
+                "coreKinds": core_kinds,
                 "split": split,
                 "freqMaxMhz": fmax,
                 "freqs": freqs,

@@ -84,5 +84,8 @@
   "proc.gone": "%1 is no longer running",
   "proc.stillRunning": "%1 is still running; use Force quit",
   "proc.notYours": "Belongs to %1, shown only",
-  "proc.hint": "Select a process. Delete terminates, Shift+Delete forces, / searches."
+  "proc.hint": "Select a process. Delete terminates, Shift+Delete forces, / searches.",
+  "core": "Core %1",
+  "core.P": "Performance",
+  "core.E": "Efficiency"
 }

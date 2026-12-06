@@ -51,6 +51,9 @@ FloatingWindow {
   function relayout() {
     var card = current()
     if (!card || !ready) return
+    // The CPU tab lists every core under the overall card, so its chart
+    // keeps a set height and the list scrolls.
+    if (tab === "cpu") { chartBonus = 100; return }
     var spare = flick.height - card.implicitHeight - 32
     var charts = tab === "network" || tab === "storage" || tab === "cpu" || tab === "gpu" || tab === "memory"
     if (!charts) return
@@ -59,7 +62,7 @@ FloatingWindow {
     if (Math.abs(bonus - chartBonus) >= 1) chartBonus = bonus
   }
   function current() {
-    return ({ cpu: cpuCard, gpu: gpuCard, memory: memCard, network: netCard,
+    return ({ cpu: cpuTab, gpu: gpuCard, memory: memCard, network: netCard,
               storage: diskCard, sensors: sensorCard, services: svcCard })[tab] || null
   }
   Timer { id: relayoutTimer; interval: 60; onTriggered: win.relayout() }
@@ -138,7 +141,31 @@ FloatingWindow {
         x: (flick.width - width) / 2
         height: win.current() ? win.current().height : 0
 
-        CpuCard { id: cpuCard; panel: host; width: parent.width; visible: win.tab === "cpu"; onImplicitHeightChanged: relayoutTimer.restart() }
+        // Overall CPU on top, then one card per core: in two columns when
+        // there is room.
+        Column {
+          id: cpuTab
+          width: parent.width
+          spacing: 10
+          visible: win.tab === "cpu"
+          CpuCard { id: cpuCard; panel: host; width: parent.width; visible: true }
+          Grid {
+            id: coreGrid
+            width: parent.width
+            columns: width >= 780 ? 2 : 1
+            columnSpacing: 10
+            rowSpacing: 10
+            Repeater {
+              model: win.s && win.s.cpu.cores ? win.s.cpu.cores.length : 0
+              CoreCard {
+                required property int index
+                panel: host
+                coreIndex: index
+                width: (coreGrid.width - (coreGrid.columns - 1) * coreGrid.columnSpacing) / coreGrid.columns
+              }
+            }
+          }
+        }
         GpuCard { id: gpuCard; panel: host; width: parent.width; visible: win.tab === "gpu" && win.hasGpu; onImplicitHeightChanged: relayoutTimer.restart() }
         MemoryCard { id: memCard; panel: host; width: parent.width; visible: win.tab === "memory"; onImplicitHeightChanged: relayoutTimer.restart() }
         NetworkCard { id: netCard; panel: host; width: parent.width; visible: win.tab === "network"; onImplicitHeightChanged: relayoutTimer.restart() }

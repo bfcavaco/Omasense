@@ -270,7 +270,7 @@ Item {
   readonly property int capacity: 61
   property var sample: null
   property int revision: 0
-  property var history: ({ cpu: [], gpu: [], mem: [], rx: [], tx: [], read: [], write: [] })
+  property var history: ({ cpu: [], cores: [], gpu: [], mem: [], rx: [], tx: [], read: [], write: [] })
 
   function push(list, v) {
     var out = list.slice(Math.max(0, list.length - capacity))
@@ -286,6 +286,8 @@ Item {
     var memPct = s.mem && s.mem.total ? s.mem.used / s.mem.total * 100 : 0
     history = {
       cpu: push(h.cpu, s.cpu.total),
+      // One history per core, for the window's per-core list.
+      cores: (s.cpu.cores || []).map(function(v, i) { return push((h.cores || [])[i] || [], v) }),
       gpu: push(h.gpu, s.gpu && s.gpu.util !== null ? s.gpu.util : 0),
       mem: push(h.mem, memPct),
       rx: push(h.rx, s.net ? s.net.rx : 0),

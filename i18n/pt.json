@@ -84,5 +84,8 @@
   "proc.gone": "%1 já não está a correr",
   "proc.stillRunning": "%1 continua a correr; usa Forçar",
   "proc.notYours": "Pertence a %1, só para ver",
-  "proc.hint": "Seleciona um processo. Delete termina, Shift+Delete força, / procura."
+  "proc.hint": "Seleciona um processo. Delete termina, Shift+Delete força, / procura.",
+  "core": "Núcleo %1",
+  "core.P": "Desempenho",
+  "core.E": "Eficiência"
 }
