@@ -378,7 +378,7 @@ PanelWindow {
             selected: st === "available"
             // Icon only: the cadence chips leave no room for a word. Accent
             // fill while an update waits, a warning sign if one failed.
-            text: st === "failed" ? "\u{F0026}" : st === "updating" ? "\u{F0450}" : "\u{F06B0}"
+            text: st === "failed" ? "\u{F0026}" : st === "updating" ? "\u{F0450}" : "\u{F01DA}"
             onClicked: if (st !== "updating") panel.omasense.applyUpdate()
           }
           // Opens Omasense as a window: every card in tabs, process table.
