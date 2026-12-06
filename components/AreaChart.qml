@@ -15,6 +15,9 @@ Item {
   property int capacity: 60
   property real fixedMax: 0
   property real floorMax: 1
+  property real headroom: 1.1
+  property real scaleUnit: 1
+  property bool fineScale: false
   property int revision: 0
   property int slideMs: 600
   property int glideMs: 1000
@@ -34,7 +37,9 @@ Item {
       var v = series[s].values || []
       for (var i = 0; i < v.length; i++) if (v[i] > m) m = v[i]
     }
-    return Fmt.niceMax(m * 1.1, floorMax)
+    // The scale steps through round numbers of the unit the label shows
+    // (bits for network rates), with headroom over the peak.
+    return Fmt.niceMax(m * scaleUnit * headroom, floorMax * scaleUnit, fineScale) / scaleUnit
   }
   property real shownMax: targetMax
   Behavior on shownMax { Glide { span: chart.glideMs } }

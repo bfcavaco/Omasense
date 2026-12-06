@@ -72,11 +72,15 @@ function smooth(points, steps) {
 }
 
 // A scale that steps through round numbers, so the y axis does not jitter.
-function niceMax(v, floor) {
+// With fine, the steps are closer (1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8),
+// so a value just over a round number does not double the scale.
+function niceMax(v, floor, fine) {
   v = Math.max(Number(v) || 0, floor || 1)
   var exp = Math.pow(10, Math.floor(Math.log(v) / Math.LN10))
   var f = v / exp
-  var n = f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10
+  var steps = fine ? [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10] : [1, 2, 2.5, 5, 10]
+  var n = 10
+  for (var i = 0; i < steps.length; i++) if (f <= steps[i] * 1.0000001) { n = steps[i]; break }
   return n * exp
 }
 

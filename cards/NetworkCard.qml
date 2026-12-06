@@ -78,6 +78,11 @@ Card {
       { values: panel.h.tx || [], color: panel.pal.blue }
     ]
     floorMax: 1250
+    // Round numbers of bits, no headroom and close steps: a 1 Gb/s line
+    // running flat out fills the chart to 1 Gb/s, not 1.6 or 2.
+    scaleUnit: 8
+    headroom: 1
+    fineScale: true
     fillTop: 0.22
     capacity: panel.omasense ? panel.omasense.capacity - 1 : 60
     revision: panel.omasense ? panel.omasense.revision : 0

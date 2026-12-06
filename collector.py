@@ -383,6 +383,70 @@ def net_counters():
     return out
 
 
+class NetClock(threading.Thread):
+    """Notes when each interface's byte counters move.
+
+    Some drivers (atlantic, the Mac Studio's 10GbE) refresh their counters
+    only once a second, in one jump. Bytes over the time between two
+    samples then count one jump too many or too few: up to double at a 1 s
+    refresh, +50 % at 2 s. Reading /proc/net/dev twenty times a second gives
+    when each jump happened (to within 25 ms: halfway between the read
+    that saw it and the one before), and the rate is taken between jumps.
+    Counters that move continuously change at every read, so for them this
+    is the plain rate.
+    """
+
+    POLL = 0.05
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.lock = threading.Lock()
+        now = time.monotonic()
+        # name -> [rx, tx, when rx last moved, when tx last moved]; None
+        # until a move has been seen.
+        self.state = {n: [rx, tx, None, None] for n, (rx, tx) in net_counters().items()}
+        self.polled = now
+
+    def run(self):
+        while True:
+            time.sleep(self.POLL)
+            cur = net_counters()
+            read_at = time.monotonic()
+            now = (self.polled + read_at) / 2
+            self.polled = read_at
+            with self.lock:
+                for name, (rx, tx) in cur.items():
+                    s = self.state.get(name)
+                    if s is None:
+                        self.state[name] = [rx, tx, None, None]
+                        continue
+                    if rx != s[0]:
+                        s[0], s[2] = rx, now
+                    if tx != s[1]:
+                        s[1], s[3] = tx, now
+                for name in [n for n in self.state if n not in cur]:
+                    del self.state[name]
+
+    def snapshot(self):
+        with self.lock:
+            return {n: list(s) for n, s in self.state.items()}
+
+
+def counter_rate(v, moved, pv, pmoved, last, dt, now):
+    """Bytes per second between the counter's last two observed moves."""
+    if v == pv:
+        # No jump since the last sample: hold the rate while a jump is
+        # still due (a refresh faster than the driver's), else it is idle.
+        return last if moved is not None and now - moved < 1.5 else 0.0
+    if pmoved is None:
+        # No earlier move to measure from: the plain rate over the sample.
+        return max(0, v - pv) / dt
+    # The first move after a long idle would spread one jump over all of
+    # it; no window is longer than the sample's plus one driver period.
+    gap = min(max(moved - pmoved, 1e-3), dt + 1.5)
+    return max(0, v - pv) / gap
+
+
 def default_iface():
     for line in read("/proc/net/route").splitlines()[1:]:
         p = line.split()
@@ -730,7 +794,10 @@ def main():
                 core_kinds[i] = kind
     if not clusters:
         core_kinds = []
-    prev_net = net_counters()
+    netclock = NetClock()
+    netclock.start()
+    prev_net = netclock.snapshot()
+    net_rates = {}
     prev_io = disk_io(pdisks)
     prev_t = time.monotonic()
     gpu.sample()
@@ -763,12 +830,16 @@ def main():
                            "freqMhz": round(sum(f) / len(f)) if f else 0})
         load = read("/proc/loadavg").split()
 
-        cur_net = net_counters()
+        cur_net = netclock.snapshot()
         ifaces = []
-        for name, (rx, tx) in cur_net.items():
-            prx, ptx = prev_net.get(name, (rx, tx))
+        for name, (rx, tx, mrx, mtx) in cur_net.items():
+            p = prev_net.get(name, [rx, tx, mrx, mtx])
+            last = net_rates.get(name, (0.0, 0.0))
+            rate = (counter_rate(rx, mrx, p[0], p[2], last[0], dt, now),
+                    counter_rate(tx, mtx, p[1], p[3], last[1], dt, now))
+            net_rates[name] = rate
             meta = slow["ifaces"].get(name, {})
-            ifaces.append({"name": clip(name, 24), "rx": max(0, rx - prx) / dt, "tx": max(0, tx - ptx) / dt,
+            ifaces.append({"name": clip(name, 24), "rx": rate[0], "tx": rate[1],
                            "rxTotal": rx, "txTotal": tx, **meta})
         prev_net = cur_net
         primary = default_iface()
