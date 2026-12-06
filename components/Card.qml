@@ -20,6 +20,7 @@ Rectangle {
   default property alias content: body.data
 
   readonly property int pad: 14
+  function dur(ms) { return pal.motion === false ? 0 : Style.duration(ms) }
 
   width: 380
   implicitHeight: column.implicitHeight + pad * 2
@@ -34,11 +35,11 @@ Rectangle {
   transform: Translate { id: lift; y: card.ready ? 0 : 8 }
   Behavior on opacity {
     SequentialAnimation {
-      PauseAnimation { duration: Style.duration(card.order * 45) }
-      NumberAnimation { duration: Style.duration(220); easing.type: Easing.OutCubic }
+      PauseAnimation { duration: dur(card.order * 45) }
+      NumberAnimation { duration: dur(220); easing.type: Easing.OutCubic }
     }
   }
-  Behavior on height { NumberAnimation { duration: Style.duration(220); easing.type: Easing.OutCubic } }
+  Behavior on height { NumberAnimation { duration: dur(220); easing.type: Easing.OutCubic } }
 
   Column {
     id: column

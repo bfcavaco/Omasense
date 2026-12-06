@@ -48,5 +48,14 @@
   "kernelIo": "Kernel",
   "cpuUser": "Programas",
   "cpuKernel": "Kernel",
-  "ioWait": "Espera E/S"
+  "ioWait": "Espera E/S",
+  "set.animations": "Animações",
+  "set.transparency": "Transparência",
+  "set.blur": "Desfoque",
+  "set.autostart": "Iniciar com o sistema",
+  "set.refresh": "Atualização",
+  "set.position": "Posição",
+  "set.left": "Esquerda",
+  "set.right": "Direita",
+  "set.cards": "Cartões"
 }

@@ -8,7 +8,8 @@ import qs.Commons
 SmoothedAnimation {
   property int span: 1000
   velocity: -1
-  duration: Style.duration(span)
+  // span 0 (animations off) jumps straight to the new value.
+  duration: span > 0 ? Style.duration(span) : 0
   // Short ease at the ends, mostly steady motion in between.
   maximumEasingTime: Style.duration(Math.round(span * 0.35))
   // A reading that turns back (load rising, then falling) slows down and

@@ -8,6 +8,7 @@ Rectangle {
   property bool selected: false
   property var pal: ({})
   signal clicked()
+  function dur(ms) { return pal.motion === false ? 0 : Style.duration(ms) }
 
   implicitWidth: label.implicitWidth + 16
   implicitHeight: label.implicitHeight + 8
@@ -16,9 +17,9 @@ Rectangle {
        : mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.04)
   border.width: 1
   border.color: selected ? "transparent" : Qt.rgba(1, 1, 1, 0.08)
-  Behavior on color { ColorAnimation { duration: Style.duration(150); easing.type: Easing.OutCubic } }
+  Behavior on color { ColorAnimation { duration: dur(150); easing.type: Easing.OutCubic } }
   scale: mouse.pressed ? 0.96 : 1
-  Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+  Behavior on scale { NumberAnimation { duration: dur(120); easing.type: Easing.OutCubic } }
 
   PlainText {
     id: label

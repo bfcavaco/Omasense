@@ -23,11 +23,25 @@ PanelWindow {
   readonly property int gap: 10
   readonly property int edge: 16
 
-  visible: monitux ? monitux.showOn(screenName) : false
+  visible: !remapping && (monitux ? monitux.shown && monitux.showOn(screenName) : false)
   color: "transparent"
   exclusionMode: ExclusionMode.Normal
   WlrLayershell.layer: WlrLayer.Bottom
-  WlrLayershell.namespace: "bfcavaco-monitux"
+  // Hyprland blurs what is behind "bfcavaco-monitux" only (looknfeel.lua).
+  // A layer surface keeps the namespace it was made with, so a change of
+  // blur unmaps the panel for a moment and maps a new surface.
+  readonly property string layerName: monitux && !monitux.blur ? "bfcavaco-monitux-clear" : "bfcavaco-monitux"
+  WlrLayershell.namespace: layerName
+  property bool remapping: false
+  onLayerNameChanged: {
+    remapping = true
+    remapTimer.restart()
+  }
+  Timer {
+    id: remapTimer
+    interval: 50
+    onTriggered: panel.remapping = false
+  }
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
   // Always anchored to the left edge; the side is a distance from it, so a
@@ -64,16 +78,16 @@ PanelWindow {
   // cross, so the secondary one steps out of the way while they pass.
   SequentialAnimation {
     id: crossFade
-    NumberAnimation { target: colB; property: "opacity"; to: 0; duration: Style.duration(140); easing.type: Easing.OutCubic }
-    PauseAnimation { duration: Style.duration(220) }
-    NumberAnimation { target: colB; property: "opacity"; to: 1; duration: Style.duration(180); easing.type: Easing.OutCubic }
+    NumberAnimation { target: colB; property: "opacity"; to: 0; duration: panel.dur(140); easing.type: Easing.OutCubic }
+    PauseAnimation { duration: panel.dur(220) }
+    NumberAnimation { target: colB; property: "opacity"; to: 1; duration: panel.dur(180); easing.type: Easing.OutCubic }
   }
 
   NumberAnimation {
     id: slideAnim
     target: panel
     property: "slideX"
-    duration: Style.duration(520)
+    duration: panel.dur(520)
     easing.type: Easing.InOutCubic
   }
 
@@ -86,8 +100,15 @@ PanelWindow {
   // so a sample arriving a little late never leaves the strip standing).
   // Live values glide for a little longer than one interval, so they are
   // always moving towards the latest sample and never sit still waiting.
-  readonly property int glideMs: monitux ? monitux.interval * 1000 + 150 : 5150
-  readonly property int slideMs: monitux ? monitux.interval * 1000 + 40 : 5040
+  readonly property bool animate: monitux ? monitux.animate : true
+  property bool settingsOpen: false
+  function cardOn(key) { return monitux ? monitux.cardShown(key) : true }
+  // Every card but the overview, which holds these settings.
+  readonly property var cardKeys: ["cpu", "gpu", "memory", "network", "storage", "sensors", "processes", "services"]
+  readonly property int glideMs: !animate ? 0 : monitux ? monitux.interval * 1000 + 150 : 5150
+  readonly property int slideMs: !animate ? 0 : monitux ? monitux.interval * 1000 + 40 : 5040
+  // Every duration in the panel, so the animations setting stops them all.
+  function dur(ms) { return animate ? Style.duration(ms) : 0 }
 
   // ------------------------------------------------------------ fill layout
   //
@@ -127,17 +148,27 @@ PanelWindow {
       return
     }
     // Main column: the spare height goes to the line charts, evenly.
-    var charts = gpuCard.visible ? 5 : 4
+    var charts = [cpuCard, gpuCard, memCard, netCard, diskCard].filter(function(c) { return c.visible }).length
     var spareA = availableHeight - stackHeight(colA)
-    var bonus = Math.max(0, Math.floor(chartBonus + spareA / charts))
+    var bonus = charts ? Math.max(0, Math.floor(chartBonus + spareA / charts)) : 0
     if (Math.abs(bonus - chartBonus) >= 1) chartBonus = bonus
 
-    // Other column: rows for processes first, the rest for services.
+    // Other column: rows for processes first, the rest for services; all
+    // of it to whichever of the two is shown alone.
+    var procOn = procCard.visible, svcOn = svcCard.visible
+    var prh = procCard.rowHeight, srh = svcCard.rowHeight
     var spareB = availableHeight - stackHeight(colB)
-    var free = spareB + procRows * procCard.rowHeight + svcRows * svcCard.rowHeight
-    var procs = Math.max(4, Math.min(20, Math.floor(free * 0.42 / procCard.rowHeight)))
+    var free = spareB + (procOn ? procRows * prh : 0) + (svcOn ? svcRows * srh : 0)
     var svcMax = svcCard.sv ? svcCard.sv.list.length : 0
-    var svcs = Math.max(0, Math.min(svcMax, Math.floor((free - procs * procCard.rowHeight) / svcCard.rowHeight)))
+    var procs = procRows, svcs = svcRows
+    if (procOn && svcOn) {
+      procs = Math.max(4, Math.min(20, Math.floor(free * 0.42 / prh)))
+      svcs = Math.max(0, Math.min(svcMax, Math.floor((free - procs * prh) / srh)))
+    } else if (procOn) {
+      procs = Math.max(4, Math.min(48, Math.floor(free / prh)))
+    } else if (svcOn) {
+      svcs = Math.max(0, Math.min(svcMax, Math.floor(free / srh)))
+    }
     if (procs !== procRows) procRows = procs
     if (svcs !== svcRows) svcRows = svcs
   }
@@ -170,7 +201,7 @@ PanelWindow {
       id: colA
       z: 1
       x: panel.onRight ? panel.cardWidth + panel.gap : 0
-      Behavior on x { NumberAnimation { duration: Style.duration(520); easing.type: Easing.InOutCubic } }
+      Behavior on x { NumberAnimation { duration: panel.dur(520); easing.type: Easing.InOutCubic } }
       width: panel.cardWidth
       spacing: panel.gap
       onImplicitHeightChanged: panel.scheduleRelayout()
@@ -270,18 +301,156 @@ PanelWindow {
           }
         }
 
-        Chip {
+        Row {
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          pal: panel.pal
-          text: panel.monitux && panel.monitux.side === "right" ? "\u{F10AA}" : "\u{F10AB}"
-          onClicked: panel.monitux.updateSetting("side", panel.monitux.side === "right" ? "left" : "right")
+          spacing: 5
+          Chip {
+            pal: panel.pal
+            text: panel.monitux && panel.monitux.side === "right" ? "\u{F10AA}" : "\u{F10AB}"
+            onClicked: panel.monitux.updateSetting("side", panel.monitux.side === "right" ? "left" : "right")
+          }
+          Chip {
+            pal: panel.pal
+            text: "\u{F0493}"
+            selected: panel.settingsOpen
+            onClicked: panel.settingsOpen = !panel.settingsOpen
+          }
+        }
+      }
+
+      // Settings, folded under the cadence row.
+      Item {
+        id: settingsPane
+        width: parent.width
+        height: panel.settingsOpen ? settingsCol.implicitHeight + 4 : 0
+        visible: height > 0
+        clip: true
+        opacity: panel.settingsOpen ? 1 : 0
+        Behavior on height { NumberAnimation { duration: panel.dur(220); easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: panel.dur(panel.settingsOpen ? 180 : 120); easing.type: Easing.OutCubic } }
+
+        Column {
+          id: settingsCol
+          y: 4
+          width: parent.width
+          spacing: 8
+
+          Rectangle { width: parent.width; height: 1; color: panel.pal.faint }
+
+          SettingRow {
+            label: strings.t("set.animations")
+            Toggle {
+              pal: panel.pal
+              checked: panel.monitux ? panel.monitux.animate : true
+              onToggled: value => panel.monitux.updateSetting("animations", value)
+            }
+          }
+          SettingRow {
+            label: strings.t("set.transparency")
+            Row {
+              spacing: 8
+              Slider {
+                id: transSlider
+                anchors.verticalCenter: parent.verticalCenter
+                width: 140
+                pal: panel.pal
+                from: 0; to: 0.8; stepSize: 0.01
+                value: panel.monitux ? 1 - panel.monitux.cardOpacity : 0.22
+                onMoved: v => panel.monitux.updateSetting("opacity", Math.round((1 - v) * 100) / 100, false)
+                onCommitted: v => panel.monitux.updateSetting("opacity", Math.round((1 - v) * 100) / 100)
+              }
+              PlainText {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 36
+                horizontalAlignment: Text.AlignRight
+                text: Math.round(transSlider.value * 100) + "%"
+                color: panel.pal.muted
+                font.pixelSize: Style.font.caption + 2
+                elide: Text.ElideNone
+              }
+            }
+          }
+          SettingRow {
+            label: strings.t("set.blur")
+            Toggle {
+              pal: panel.pal
+              checked: panel.monitux ? panel.monitux.blur : true
+              onToggled: value => panel.monitux.updateSetting("blur", value)
+            }
+          }
+          SettingRow {
+            label: strings.t("set.autostart")
+            Toggle {
+              pal: panel.pal
+              checked: panel.monitux ? panel.monitux.autostart : true
+              onToggled: value => panel.monitux.updateSetting("autostart", value)
+            }
+          }
+          SettingRow {
+            label: strings.t("set.refresh")
+            Row {
+              spacing: 4
+              Repeater {
+                model: panel.monitux ? panel.monitux.intervals : []
+                Chip {
+                  required property var modelData
+                  pal: panel.pal
+                  text: modelData < 1 ? Math.round(modelData * 1000) + "ms" : modelData + "s"
+                  selected: panel.monitux.interval === modelData
+                  onClicked: panel.monitux.updateSetting("interval", modelData)
+                }
+              }
+            }
+          }
+          Column {
+            width: parent.width
+            spacing: 6
+            PlainText {
+              width: parent.width
+              text: strings.t("set.cards")
+              color: panel.pal.text
+              font.pixelSize: Style.font.caption + 2
+            }
+            Flow {
+              width: parent.width
+              spacing: 4
+              Repeater {
+                model: panel.cardKeys
+                Chip {
+                  required property string modelData
+                  pal: panel.pal
+                  text: strings.t(modelData)
+                  selected: panel.cardOn(modelData)
+                  onClicked: panel.monitux.toggleCard(modelData)
+                }
+              }
+            }
+          }
+          SettingRow {
+            label: strings.t("set.position")
+            Row {
+              spacing: 4
+              Repeater {
+                model: ["left", "right"]
+                Chip {
+                  required property string modelData
+                  pal: panel.pal
+                  text: strings.t("set." + modelData)
+                  selected: panel.monitux && panel.monitux.side === modelData
+                  onClicked: panel.monitux.updateSetting("side", modelData)
+                }
+              }
+            }
+          }
         }
       }
     }
 
     // ------------------------------------------------------------------ cpu
     Card {
+      id: cpuCard
+      visible: panel.cardOn("cpu")
       pal: panel.pal
       order: 1
       ready: panel.ready
@@ -391,7 +560,7 @@ PanelWindow {
     // ------------------------------------------------------------------ gpu
     Card {
       id: gpuCard
-      visible: !!(panel.s && panel.s.gpu)
+      visible: panel.cardOn("gpu") && !!(panel.s && panel.s.gpu)
       pal: panel.pal
       order: 2
       ready: panel.ready
@@ -471,6 +640,7 @@ PanelWindow {
     // --------------------------------------------------------------- memory
     Card {
       id: memCard
+      visible: panel.cardOn("memory")
       pal: panel.pal
       order: 3
       ready: panel.ready
@@ -577,6 +747,7 @@ PanelWindow {
     // -------------------------------------------------------------- network
     Card {
       id: netCard
+      visible: panel.cardOn("network")
       pal: panel.pal
       order: 4
       ready: panel.ready
@@ -728,6 +899,7 @@ PanelWindow {
     // -------------------------------------------------------------- storage
     Card {
       id: diskCard
+      visible: panel.cardOn("storage")
       pal: panel.pal
       order: 5
       ready: panel.ready
@@ -801,7 +973,7 @@ PanelWindow {
     Column {
       id: colB
       x: panel.onRight ? 0 : panel.cardWidth + panel.gap
-      Behavior on x { NumberAnimation { duration: Style.duration(520); easing.type: Easing.InOutCubic } }
+      Behavior on x { NumberAnimation { duration: panel.dur(520); easing.type: Easing.InOutCubic } }
       width: panel.cardWidth
       spacing: panel.gap
       onImplicitHeightChanged: panel.scheduleRelayout()
@@ -810,7 +982,7 @@ PanelWindow {
     Card {
       id: sensorCard
       readonly property var sn: panel.s ? panel.s.sensors : null
-      visible: !!(sn && (sn.fans.length || sn.temps.length || sn.powerW))
+      visible: panel.cardOn("sensors") && !!(sn && (sn.fans.length || sn.temps.length || sn.powerW))
       pal: panel.pal
       order: 6
       ready: panel.ready
@@ -918,7 +1090,7 @@ PanelWindow {
                 // A turn a second per 1000 RPM, following the gliding reading
                 // so speed changes ease in.
                 FrameAnimation {
-                  running: fanRow.rpmShown > 0 && fanIcon.visible
+                  running: panel.animate && fanRow.rpmShown > 0 && fanIcon.visible
                   onTriggered: fanTurn.angle = (fanTurn.angle + 360 * fanRow.rpmShown / 1000 * frameTime) % 360
                 }
               }
@@ -960,19 +1132,19 @@ PanelWindow {
         clip: false
 
         move: Transition {
-          NumberAnimation { properties: "y"; duration: Style.duration(380); easing.type: Easing.OutExpo }
+          NumberAnimation { properties: "y"; duration: panel.dur(380); easing.type: Easing.OutExpo }
         }
         moveDisplaced: Transition {
-          NumberAnimation { properties: "y"; duration: Style.duration(380); easing.type: Easing.OutExpo }
+          NumberAnimation { properties: "y"; duration: panel.dur(380); easing.type: Easing.OutExpo }
         }
         displaced: Transition {
-          NumberAnimation { properties: "y"; duration: Style.duration(380); easing.type: Easing.OutExpo }
+          NumberAnimation { properties: "y"; duration: panel.dur(380); easing.type: Easing.OutExpo }
         }
         add: Transition {
-          NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Style.duration(220); easing.type: Easing.OutCubic }
+          NumberAnimation { property: "opacity"; from: 0; to: 1; duration: panel.dur(220); easing.type: Easing.OutCubic }
         }
         remove: Transition {
-          NumberAnimation { property: "opacity"; to: 0; duration: Style.duration(120) }
+          NumberAnimation { property: "opacity"; to: 0; duration: panel.dur(120) }
         }
 
         delegate: Item {
@@ -1000,7 +1172,7 @@ PanelWindow {
             color: tempItem.heat
             font.pixelSize: Style.font.caption + 2
             elide: Text.ElideNone
-            Behavior on color { ColorAnimation { duration: Style.duration(600) } }
+            Behavior on color { ColorAnimation { duration: panel.dur(600) } }
           }
           PlainText {
             anchors.left: tempIcon.right
@@ -1022,7 +1194,7 @@ PanelWindow {
             font.pixelSize: Style.font.caption + 2
             font.bold: true
             elide: Text.ElideNone
-            Behavior on color { ColorAnimation { duration: Style.duration(600) } }
+            Behavior on color { ColorAnimation { duration: panel.dur(600) } }
           }
         }
       }
@@ -1031,6 +1203,7 @@ PanelWindow {
     // ------------------------------------------------------------ processes
     Card {
       id: procCard
+      visible: panel.cardOn("processes")
       pal: panel.pal
       order: 7
       ready: panel.ready
@@ -1082,20 +1255,20 @@ PanelWindow {
         clip: false
 
         move: Transition {
-          NumberAnimation { properties: "y"; duration: Style.duration(380); easing.type: Easing.OutExpo }
+          NumberAnimation { properties: "y"; duration: panel.dur(380); easing.type: Easing.OutExpo }
         }
         moveDisplaced: Transition {
-          NumberAnimation { properties: "y"; duration: Style.duration(380); easing.type: Easing.OutExpo }
+          NumberAnimation { properties: "y"; duration: panel.dur(380); easing.type: Easing.OutExpo }
         }
         displaced: Transition {
-          NumberAnimation { properties: "y"; duration: Style.duration(380); easing.type: Easing.OutExpo }
+          NumberAnimation { properties: "y"; duration: panel.dur(380); easing.type: Easing.OutExpo }
         }
         add: Transition {
-          NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Style.duration(220); easing.type: Easing.OutCubic }
-          NumberAnimation { property: "x"; from: 10; to: 0; duration: Style.duration(320); easing.type: Easing.OutExpo }
+          NumberAnimation { property: "opacity"; from: 0; to: 1; duration: panel.dur(220); easing.type: Easing.OutCubic }
+          NumberAnimation { property: "x"; from: 10; to: 0; duration: panel.dur(320); easing.type: Easing.OutExpo }
         }
         remove: Transition {
-          NumberAnimation { property: "opacity"; to: 0; duration: Style.duration(120) }
+          NumberAnimation { property: "opacity"; to: 0; duration: panel.dur(120) }
         }
 
         delegate: Item {
@@ -1176,6 +1349,7 @@ PanelWindow {
     // ------------------------------------------------------------- services
     Card {
       id: svcCard
+      visible: panel.cardOn("services")
       readonly property var sv: panel.s ? panel.s.services : null
       pal: panel.pal
       order: 8

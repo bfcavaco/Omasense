@@ -48,5 +48,14 @@
   "kernelIo": "Kernel",
   "cpuUser": "Programs",
   "cpuKernel": "Kernel",
-  "ioWait": "I/O wait"
+  "ioWait": "I/O wait",
+  "set.animations": "Animations",
+  "set.transparency": "Transparency",
+  "set.blur": "Blur",
+  "set.autostart": "Start with the system",
+  "set.refresh": "Refresh",
+  "set.position": "Position",
+  "set.left": "Left",
+  "set.right": "Right",
+  "set.cards": "Cards"
 }

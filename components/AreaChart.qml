@@ -66,7 +66,7 @@ Item {
   onRevisionChanged: {
     slide.stop()
     track.x = 0
-    slide.duration = Style.duration(Math.max(120, slideMs))
+    slide.duration = slideMs > 0 ? Style.duration(Math.max(120, slideMs)) : 0
     if (slide.duration > 0) slide.start()
     else track.x = -step
   }

@@ -25,7 +25,8 @@ Item {
   // ---------------------------------------------------------------- settings
 
   readonly property var intervals: [0.5, 1, 2, 5, 10]
-  property var settings: ({ interval: 5, side: "right", ping: "1.1.1.1", screens: [], compact: false })
+  readonly property var defaults: ({ interval: 5, side: "right", ping: "1.1.1.1", screens: [], compact: false, animations: true, opacity: 0.78, blur: true, autostart: true, hidden: [] })
+  property var settings: defaults
   readonly property real interval: {
     var v = Number(settings.interval)
     return intervals.indexOf(v) !== -1 ? v : 5
@@ -33,22 +34,66 @@ Item {
   readonly property string side: settings.side === "left" ? "left" : "right"
   readonly property bool compact: !!settings.compact
   readonly property string pingHost: typeof settings.ping === "string" ? settings.ping : "1.1.1.1"
+  readonly property bool animate: settings.animations !== false
+  readonly property real cardOpacity: {
+    var v = Number(settings.opacity)
+    return isNaN(v) ? 0.78 : Math.max(0.2, Math.min(1, v))
+  }
+  readonly property bool blur: settings.blur !== false
+  readonly property bool autostart: settings.autostart !== false
+  readonly property var hiddenCards: Array.isArray(settings.hidden) ? settings.hidden : []
+  function cardShown(key) { return hiddenCards.indexOf(key) === -1 }
+  function toggleCard(key) {
+    var next = hiddenCards.filter(function(k) { return k !== key })
+    if (next.length === hiddenCards.length) next.push(key)
+    updateSetting("hidden", next)
+  }
+
+  // Whether the panels are up. At shell start that is the autostart
+  // setting; after that only show/hide/toggle (IPC or the panel) change it.
+  property bool shown: false
+  property bool startDecided: false
+  // The collector runs only while the panels are up.
+  onShownChanged: {
+    if (shown) {
+      collector.running = true
+    } else {
+      restart.stop()
+      collector.running = false
+    }
+  }
+  function decideStart(auto) {
+    if (startDecided) return
+    startDecided = true
+    shown = auto
+  }
 
   function applySettingsText(text) {
     var parsed = null
     try { parsed = JSON.parse(text) } catch (e) { parsed = null }
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return
-    var next = ({ interval: 5, side: "right", ping: "1.1.1.1", screens: [], compact: false })
+    var next = ({})
+    for (var d in defaults) next[d] = defaults[d]
     for (var k in parsed) next[k] = parsed[k]
     if (JSON.stringify(next) !== JSON.stringify(settings)) settings = next
   }
 
-  function updateSetting(key, value) {
+  // persist false changes the live value only (a slider mid-drag); the
+  // file is written when the value is committed.
+  function updateSetting(key, value, persist) {
     var next = ({})
     for (var k in settings) next[k] = settings[k]
     next[key] = value
     settings = next
-    settingsFile.setText(JSON.stringify(next, null, 2) + "\n")
+    if (persist !== false) settingsFile.setText(JSON.stringify(next, null, 2) + "\n")
+  }
+
+  // omarchy-shell bfcavaco.monitux show | hide | toggle
+  ShellIpc {
+    target: "bfcavaco.monitux"
+    function show() { root.shown = true }
+    function hide() { root.shown = false }
+    function toggle() { root.shown = !root.shown }
   }
 
   function showOn(name) {
@@ -65,7 +110,12 @@ Item {
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
-    onLoaded: root.applySettingsText(text())
+    onLoaded: {
+      root.applySettingsText(text())
+      root.decideStart(root.autostart)
+    }
+    // No settings file yet: the defaults, which start shown.
+    onLoadFailed: root.decideStart(true)
   }
 
   // ------------------------------------------------------------------ theme
@@ -102,7 +152,8 @@ Item {
     faint: Util.alpha(Commons.Color.foreground, 0.08),
     background: Commons.Color.background,
     accent: Commons.Color.accent,
-    card: Util.alpha(Commons.Color.background, 0.78),
+    card: Util.alpha(Commons.Color.background, cardOpacity),
+    motion: animate,
     cardBorder: Util.alpha(Commons.Color.foreground, 0.09),
     radius: Math.max(16, Style.cornerRadius),
     ok: themeColor("green", "#9ece6a"),
@@ -152,7 +203,7 @@ Item {
   Process {
     id: collector
     command: ["python3", "-I", root.pluginDir + "/collector.py", String(root.interval), root.pingHost || "off"]
-    running: true
+    running: false
     stdout: SplitParser {
       splitMarker: "\n"
       onRead: data => root.ingest(data)
@@ -163,6 +214,7 @@ Item {
     // Keep sampling: a collector that dies is started again after a pause;
     // one stopped for a new cadence starts again straight away.
     onExited: (code, status) => {
+      if (!root.shown) return
       restart.interval = root.quickRestart ? 30 : 2000
       root.quickRestart = false
       restart.restart()
@@ -173,7 +225,7 @@ Item {
 
   Timer {
     id: restart
-    onTriggered: collector.running = true
+    onTriggered: collector.running = root.shown
   }
 
   // A new cadence or ping host means a new collector.
