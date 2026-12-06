@@ -15,6 +15,15 @@ Item {
 
   property var shell: null
   property var manifest: null
+  // Shown on the overview card; from the manifest the shell hands over,
+  // else read from the plugin's own manifest.json.
+  readonly property string version: manifest && manifest.version ? String(manifest.version) : fileVersion
+  property string fileVersion: ""
+  FileView {
+    path: root.pluginDir + "/manifest.json"
+    printErrors: false
+    onLoaded: { try { root.fileVersion = String(JSON.parse(text()).version || "") } catch (e) {} }
+  }
 
   readonly property string home: Quickshell.env("HOME")
   readonly property string pluginDir: String(Qt.resolvedUrl(".")).replace(/^file:\/\//, "").replace(/\/$/, "")

@@ -14,9 +14,9 @@ everything with smooth, GPU-rendered charts.
 - **Processes**: the busiest processes by CPU, with memory
 - **Services**: running system and user units, failed units highlighted
 
-Pick the refresh cadence (500 ms, 1 s, 2 s, 5 s, 10 s) and which side of the
-screen it sits on straight from the overview card; its gear button opens the
-rest of the settings. Two columns fill the whole height the screen leaves
+The overview card shows the plugin's version and its buttons: open the window,
+switch the side of the screen, and the gear for the settings, where the
+refresh cadence (500 ms, 1 s, 2 s, 5 s, 10 s) and the rest are. Two columns fill the whole height the screen leaves
 free: the line charts grow to take the spare height, and the processes and
 services lists show as many rows as fit. Values glide between samples, so the
 dashboard moves continuously instead of stepping once per refresh.

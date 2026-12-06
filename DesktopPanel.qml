@@ -334,39 +334,23 @@ PanelWindow {
         }
       }
 
-      // Refresh cadence and layout.
+      // The plugin's version, and the card's buttons. The refresh rate
+      // is in the settings.
       Item {
         width: parent.width
-        height: cadence.implicitHeight
+        height: buttons.implicitHeight
 
-        Row {
-          id: cadence
-          spacing: 5
+        PlainText {
+          anchors.left: parent.left
           anchors.verticalCenter: parent.verticalCenter
-
-          PlainText {
-            // Gives its room to the update button while that is shown.
-            visible: !panel.omasense || ["available", "updating", "failed"].indexOf(panel.omasense.updateState) === -1
-            anchors.verticalCenter: parent.verticalCenter
-            text: "\u{F0450}"
-            color: panel.pal.muted
-            font.pixelSize: Style.font.body + 2
-            elide: Text.ElideNone
-            rightPadding: 2
-          }
-          Repeater {
-            model: panel.omasense ? panel.omasense.intervals : []
-            Chip {
-              required property var modelData
-              pal: panel.pal
-              text: modelData < 1 ? Math.round(modelData * 1000) + "ms" : modelData + "s"
-              selected: panel.omasense.interval === modelData
-              onClicked: panel.omasense.updateSetting("interval", modelData)
-            }
-          }
+          text: panel.omasense && panel.omasense.version ? "Omasense v" + panel.omasense.version : ""
+          color: panel.pal.muted
+          font.pixelSize: Style.font.caption + 1
+          elide: Text.ElideNone
         }
 
         Row {
+          id: buttons
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           spacing: 5
@@ -376,8 +360,8 @@ PanelWindow {
             visible: st === "available" || st === "updating" || st === "failed"
             pal: panel.pal
             selected: st === "available"
-            // Icon only: the cadence chips leave no room for a word. Accent
-            // fill while an update waits, a warning sign if one failed.
+            // Icon only, like its neighbours. Accent fill while an update
+            // waits, a warning sign if one failed.
             text: st === "failed" ? "\u{F0026}" : st === "updating" ? "\u{F0450}" : "\u{F01DA}"
             onClicked: if (st !== "updating") panel.omasense.applyUpdate()
           }
@@ -402,7 +386,7 @@ PanelWindow {
         }
       }
 
-      // Settings, folded under the cadence row.
+      // Settings, folded under the buttons.
       Item {
         id: settingsPane
         width: parent.width
