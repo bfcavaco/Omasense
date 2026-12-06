@@ -370,7 +370,7 @@ PanelWindow {
           // Opens Omasense as a window: every card in tabs, process table.
           Chip {
             pal: panel.pal
-            text: "\u{F03CC}"
+            text: "\u{F0614}"
             selected: panel.omasense ? panel.omasense.windowOpen : false
             onClicked: panel.omasense.windowOpen = !panel.omasense.windowOpen
           }
