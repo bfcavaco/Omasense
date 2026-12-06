@@ -786,14 +786,13 @@ PanelWindow {
     Card {
       id: sensorCard
       readonly property var sn: panel.s ? panel.s.sensors : null
-      visible: !!(sn && (sn.fans.length || sn.temps.length || sn.powerW))
+      visible: !!(sn && (sn.fans.length || sn.temps.length))
       pal: panel.pal
       order: 6
       ready: panel.ready
       icon: "\u{F050F}"
       title: strings.t("sensors")
       accent: panel.pal.red
-      headline: sn && sn.powerW ? strings.t("systemPower").arg(sn.powerW.toFixed(1)) : ""
 
       Repeater {
         model: sensorCard.sn ? sensorCard.sn.fans : []
