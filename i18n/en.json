@@ -98,5 +98,7 @@
   "proc.confirmStop": "Pause %1 (PID %2)? It stays frozen until resumed.",
   "proc.confirmCont": "Resume %1 (PID %2)?",
   "set.screens": "Monitors",
-  "set.thisScreen": "%1 (this one)"
+  "set.thisScreen": "%1 (this one)",
+  "read": "Read",
+  "write": "Write"
 }

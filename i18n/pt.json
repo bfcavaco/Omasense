@@ -98,5 +98,7 @@
   "proc.confirmStop": "Pausar %1 (PID %2)? Fica congelado até o retomares.",
   "proc.confirmCont": "Retomar %1 (PID %2)?",
   "set.screens": "Monitores",
-  "set.thisScreen": "%1 (este)"
+  "set.thisScreen": "%1 (este)",
+  "read": "Leitura",
+  "write": "Escrita"
 }

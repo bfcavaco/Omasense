@@ -47,7 +47,11 @@ Card {
       glideMs: panel.glideMs
       width: parent.width - memRing.width - 12
       height: (panel.ringSize || 88) + panel.chartBonus
-      series: [{ values: panel.h.mem || [], color: panel.pal.green }]
+      // RAM in green and, when there is swap, its use in the swap bar's
+      // yellow, both as a share of their own size.
+      series: memCard.m && memCard.m.swapTotal > 0
+        ? [{ values: panel.h.mem || [], color: panel.pal.green }, { values: panel.h.swap || [], color: panel.pal.yellow }]
+        : [{ values: panel.h.mem || [], color: panel.pal.green }]
       fixedMax: 100
       capacity: panel.omasense ? panel.omasense.capacity - 1 : 60
       revision: panel.omasense ? panel.omasense.revision : 0

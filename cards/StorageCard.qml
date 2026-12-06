@@ -24,7 +24,38 @@ Card {
   property real writeShown: panel.s ? panel.s.io.write : 0
   Behavior on readShown { Glide { span: panel.glideMs } }
   Behavior on writeShown { Glide { span: panel.glideMs } }
-  headline: panel.s ? "R " + Fmt.ioRate(readShown) + " · W " + Fmt.ioRate(writeShown) : ""
+
+  // Legend for the chart's two lines, with their current rates.
+  Row {
+    width: parent.width
+    spacing: 18
+    Repeater {
+      model: [
+        { key: "read", color: panel.pal.cyan },
+        { key: "write", color: panel.pal.orange }
+      ]
+      Row {
+        required property var modelData
+        spacing: 6
+        Rectangle {
+          anchors.verticalCenter: parent.verticalCenter
+          width: 8; height: 8; radius: 4
+          color: modelData.color
+        }
+        PlainText {
+          text: strings.t(modelData.key)
+          color: panel.pal.muted
+          font.pixelSize: Style.font.caption + 2
+        }
+        PlainText {
+          text: panel.s ? Fmt.ioRate(modelData.key === "read" ? diskCard.readShown : diskCard.writeShown) : "—"
+          color: modelData.color
+          font.pixelSize: Style.font.caption + 2
+          font.bold: true
+        }
+      }
+    }
+  }
 
   AreaChart {
 
