@@ -42,5 +42,11 @@
   "dev.wifi": "Wi-Fi",
   "dev.audio": "Amplificador de som",
   "dev.board": "Placa",
-  "dev.other": "Sensor"
+  "dev.other": "Sensor",
+  "pCores": "Núcleos P ×%1",
+  "eCores": "Núcleos E ×%1",
+  "kernelIo": "Kernel",
+  "cpuUser": "Programas",
+  "cpuKernel": "Kernel",
+  "ioWait": "Espera E/S"
 }

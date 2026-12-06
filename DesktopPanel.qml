@@ -332,26 +332,58 @@ PanelWindow {
         labelColor: panel.pal.muted
       }
 
+      // Performance and efficiency cores apart (the ring averages them),
+      // and where the CPU time goes: the kernel, or waiting for storage.
+      // Uniform CPUs show programs, kernel and I/O wait instead.
       Row {
+        id: cpuStats
         width: parent.width
         readonly property real cell: width / 3
+        readonly property var c: panel.s ? panel.s.cpu : null
+        readonly property var p: c && c.clusters && c.clusters.length > 1 ? c.clusters[0] : null
+        readonly property var e: c && c.clusters && c.clusters.length > 1 ? c.clusters[1] : null
+        readonly property var split: c && c.split ? c.split : ({ user: 0, system: 0, iowait: 0 })
+        property real pUtil: p ? p.util : 0
+        property real eUtil: e ? e.util : 0
+        property real pGhz: p ? p.freqMhz / 1000 : 0
+        property real eGhz: e ? e.freqMhz / 1000 : 0
+        property real user: split.user
+        property real sys: split.system
+        property real io: split.iowait
+        Behavior on pUtil { Glide { span: panel.glideMs } }
+        Behavior on eUtil { Glide { span: panel.glideMs } }
+        Behavior on pGhz { Glide { span: panel.glideMs } }
+        Behavior on eGhz { Glide { span: panel.glideMs } }
+        Behavior on user { Glide { span: panel.glideMs } }
+        Behavior on sys { Glide { span: panel.glideMs } }
+        Behavior on io { Glide { span: panel.glideMs } }
+
+        function pct(v) { return (v < 10 ? v.toFixed(1) : Math.round(v)) + "%" }
+
         Stat {
           width: parent.cell
-          label: strings.t("load")
-          value: panel.s ? panel.s.cpu.load.map(function(v) { return v.toFixed(1) }).join(" ") : "—"
+          label: cpuStats.p ? strings.t("pCores").arg(cpuStats.p.count) : strings.t("cpuUser")
+          value: !cpuStats.c ? "—"
+            : cpuStats.pct(cpuStats.p ? cpuStats.pUtil : cpuStats.user)
+          detail: cpuStats.p ? cpuStats.pGhz.toFixed(1) + " GHz" : ""
           labelColor: panel.pal.muted; valueColor: panel.pal.text
         }
         Stat {
           width: parent.cell
-          label: strings.t("frequency")
-          value: panel.s ? Fmt.mhz(panel.s.cpu.freqMhz) : "—"
+          label: cpuStats.e ? strings.t("eCores").arg(cpuStats.e.count) : strings.t("cpuKernel")
+          value: !cpuStats.c ? "—"
+            : cpuStats.pct(cpuStats.e ? cpuStats.eUtil : cpuStats.sys)
+          detail: cpuStats.e ? cpuStats.eGhz.toFixed(1) + " GHz" : ""
           labelColor: panel.pal.muted; valueColor: panel.pal.text
         }
         Stat {
           width: parent.cell
-          label: strings.t("tasks")
-          value: panel.s ? panel.s.procs.count + " · " + panel.s.procs.threads : "—"
-          labelColor: panel.pal.muted; valueColor: panel.pal.text
+          label: cpuStats.p ? strings.t("kernelIo") : strings.t("ioWait")
+          value: !cpuStats.c ? "—"
+            : cpuStats.pct(cpuStats.p ? cpuStats.sys : cpuStats.io)
+          detail: cpuStats.p && cpuStats.c ? "I/O " + cpuStats.pct(cpuStats.io) : ""
+          labelColor: panel.pal.muted
+          valueColor: !cpuStats.p && cpuStats.io >= 10 ? panel.pal.warn : panel.pal.text
         }
       }
     }
@@ -856,9 +888,30 @@ PanelWindow {
           Item {
             width: parent.width
             height: fanLabel.implicitHeight
+            // The blades turn with the fan: a turn a second per 1000 RPM,
+            // following the gliding reading so speed changes ease in.
+            PlainText {
+              id: fanIcon
+              anchors.verticalCenter: parent.verticalCenter
+              width: height
+              height: fanLabel.implicitHeight
+              horizontalAlignment: Text.AlignHCenter
+              verticalAlignment: Text.AlignVCenter
+              text: "\u{F0210}"
+              color: panel.pal.text
+              font.pixelSize: Style.font.caption + 2
+              elide: Text.ElideNone
+              transformOrigin: Item.Center
+              FrameAnimation {
+                running: fanRow.rpmShown > 0 && fanIcon.visible
+                onTriggered: fanIcon.rotation = (fanIcon.rotation + 360 * fanRow.rpmShown / 1000 * frameTime) % 360
+              }
+            }
             PlainText {
               id: fanLabel
-              text: "\u{F0210} " + fanRow.label
+              anchors.left: fanIcon.right
+              anchors.leftMargin: 4
+              text: fanRow.label
               color: panel.pal.text
               font.pixelSize: Style.font.caption + 2
             }

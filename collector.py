@@ -94,8 +94,39 @@ def cpu_times():
         parts = line.split()
         vals = [int(x) for x in parts[1:9]]
         idle = vals[3] + vals[4]
-        out.append((sum(vals), idle))
+        out.append((sum(vals), idle, vals))
     return out
+
+
+def cpu_clusters():
+    """Group CPUs into performance and efficiency cores by their scheduler
+    capacity (1024 for the biggest cores). One group on uniform CPUs."""
+    base = "/sys/devices/system/cpu"
+    caps = {}
+    for n in range(os.cpu_count() or 0):
+        c = read_int(f"{base}/cpu{n}/cpu_capacity")
+        if c:
+            caps[n] = c
+    if not caps or len(set(caps.values())) < 2:
+        return []
+    top = max(caps.values())
+    p = sorted(n for n, c in caps.items() if c == top)
+    e = sorted(n for n, c in caps.items() if c != top)
+    return [("P", p), ("E", e)]
+
+
+def cpu_split(cur, prev):
+    """Share of all CPU time spent in programs, in the kernel and waiting for
+    storage, from the aggregate /proc/stat line."""
+    if not cur or not prev:
+        return {"user": 0, "system": 0, "iowait": 0}
+    d = [a - b for a, b in zip(cur[0][2], prev[0][2])]
+    tot = sum(d)
+    if tot <= 0:
+        return {"user": 0, "system": 0, "iowait": 0}
+    pct = lambda v: round(max(0, v) / tot * 100, 2)
+    # user nice system idle iowait irq softirq steal
+    return {"user": pct(d[0] + d[1]), "system": pct(d[2] + d[5] + d[6]), "iowait": pct(d[4])}
 
 
 def cpu_freqs():
@@ -109,8 +140,7 @@ def cpu_freqs():
     for n in names:
         f = read_int(f"{base}/{n}/cpufreq/scaling_cur_freq")
         m = read_int(f"{base}/{n}/cpufreq/cpuinfo_max_freq")
-        if f:
-            freqs.append(f / 1000)
+        freqs.append(f / 1000 if f else 0)
         if m:
             maxes.append(m / 1000)
     return freqs, (max(maxes) if maxes else 0)
@@ -605,6 +635,7 @@ def main():
         pinger.start()
 
     prev_cpu = cpu_times()
+    clusters = cpu_clusters()
     prev_net = net_counters()
     prev_io = disk_io(pdisks)
     prev_t = time.monotonic()
@@ -622,11 +653,20 @@ def main():
 
         cur_cpu = cpu_times()
         per = []
-        for (t1, i1), (t0, i0) in zip(cur_cpu, prev_cpu):
+        for (t1, i1, _), (t0, i0, _) in zip(cur_cpu, prev_cpu):
             dtot = t1 - t0
             per.append(0.0 if dtot <= 0 else max(0.0, min(100.0, (1 - (i1 - i0) / dtot) * 100)))
+        split = cpu_split(cur_cpu, prev_cpu)
         prev_cpu = cur_cpu
         freqs, fmax = cpu_freqs()
+        cores = per[1:]
+        groups = []
+        for kind, ids in clusters:
+            u = [cores[i] for i in ids if i < len(cores)]
+            f = [freqs[i] for i in ids if i < len(freqs) and freqs[i]]
+            groups.append({"kind": kind, "count": len(ids),
+                           "util": round(sum(u) / len(u), 2) if u else 0,
+                           "freqMhz": round(sum(f) / len(f)) if f else 0})
         load = read("/proc/loadavg").split()
 
         cur_net = net_counters()
@@ -659,7 +699,9 @@ def main():
             "cpu": {
                 "total": per[0] if per else 0,
                 "cores": per[1:],
-                "freqMhz": sum(freqs) / len(freqs) if freqs else 0,
+                "freqMhz": sum(x for x in freqs if x) / max(1, sum(1 for x in freqs if x)),
+                "clusters": groups,
+                "split": split,
                 "freqMaxMhz": fmax,
                 "freqs": freqs,
                 "load": [float(x) for x in load[:3]] if len(load) >= 3 else [0, 0, 0],
