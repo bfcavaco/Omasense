@@ -520,7 +520,9 @@ PanelWindow {
               width: parent.width
               spacing: 4
               Repeater {
-                model: Quickshell.screens
+                // In the order the monitors stand, left to right (then top
+                // to bottom), not the order the outputs were connected.
+                model: Quickshell.screens.slice().sort(function(a, b) { return a.x - b.x || a.y - b.y })
                 Chip {
                   required property var modelData
                   pal: panel.pal
