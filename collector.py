@@ -32,6 +32,7 @@ if PING_HOST and not re.fullmatch(r"[A-Za-z0-9.:\-]{1,253}", PING_HOST):
     PING_HOST = ""
 
 CLK_TCK = os.sysconf("SC_CLK_TCK")
+NCPU = os.cpu_count() or 1
 PAGE = os.sysconf("SC_PAGE_SIZE")
 REAL_FS = {"ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "vfat", "exfat",
            "ntfs", "ntfs3", "zfs", "bcachefs", "fuseblk", "apfs", "hfsplus"}
@@ -417,11 +418,13 @@ class Procs:
             threads += nthreads
             cur[pid] = ticks
             if dt and pid in self.prev:
-                cpu = (ticks - self.prev[pid]) / CLK_TCK / dt * 100
+                # Share of the whole machine (every core), the same scale as
+                # the CPU total, not of a single core as top shows it.
+                cpu = (ticks - self.prev[pid]) / CLK_TCK / dt * 100 / NCPU
                 rows.append((cpu, rss, pid, name, f[0]))
         self.prev, self.prev_t = cur, now
         rows.sort(key=lambda r: r[0], reverse=True)
-        top = [{"pid": int(r[2]), "name": clip(r[3], 32), "cpu": round(r[0], 1),
+        top = [{"pid": int(r[2]), "name": clip(r[3], 32), "cpu": round(r[0], 2),
                 "mem": r[1], "memPct": round(r[1] / mem_total * 100, 1) if mem_total else 0,
                 "state": r[4]} for r in rows[:24]]
         by_mem = sorted(rows, key=lambda r: r[1], reverse=True)[:5]

@@ -984,7 +984,8 @@ PanelWindow {
             width: 58
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideNone
-            text: procRow.cpuShown.toFixed(1) + "%"
+            // Small shares of a 12-core machine need the second decimal.
+            text: procRow.cpuShown.toFixed(procRow.cpuShown < 1 ? 2 : 1) + "%"
             color: panel.pal.text
             font.pixelSize: Style.font.caption + 2
             font.bold: true
