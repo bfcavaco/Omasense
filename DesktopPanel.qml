@@ -361,9 +361,10 @@ PanelWindow {
             readonly property string st: panel.omasense ? panel.omasense.updateState : "idle"
             visible: st === "available" || st === "updating" || st === "failed"
             pal: panel.pal
-            selected: st === "available"
-            // Icon only, like its neighbours. Accent fill while an update
-            // waits, a warning sign if one failed.
+            // Icon only, like its neighbours, tinted like the process
+            // table's buttons: the accent while an update waits, the
+            // warning colour with a warning sign if one failed.
+            tint: st === "failed" ? panel.pal.warn : panel.pal.accent
             text: st === "failed" ? "\u{F0026}" : st === "updating" ? "\u{F0450}" : "\u{F01DA}"
             onClicked: if (st !== "updating") panel.omasense.applyUpdate()
           }
