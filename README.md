@@ -1,47 +1,67 @@
-# Monitux
+# Omasense
 
 A system monitor that lives on the desktop of every monitor, as a plugin for
 the [Omarchy](https://omarchy.org) shell. It sits on the layer between the
 wallpaper and your windows, follows the current Omarchy theme live, and draws
 everything with smooth, GPU-rendered charts.
 
-- **CPU**: total load gauge, scrolling history, per-core bars, frequency, load average, processes and threads
-- **GPU**: utilisation, frequency, power, temperature and memory (Apple Silicon via the Asahi `agx_stats`, AMD via sysfs, NVIDIA via `nvidia-smi`)
+- **CPU**: total load gauge, scrolling history, per-core bars, performance and efficiency cores apart (load and clock), time spent in the kernel and waiting for storage
+- **GPU**: utilisation, frequency, power, temperature, memory and its share of RAM, core count on Apple Silicon (Apple Silicon via the Asahi `agx_stats`, AMD via sysfs, NVIDIA via `nvidia-smi`)
 - **Memory**: RAM and cache, swap, history
 - **Network**: download / upload speeds with a shared-scale chart, address, gateway, latency to the internet, every interface
 - **Storage**: read / write throughput and usage of each mounted filesystem
-- **Sensors**: fans, system power, every hwmon temperature
+- **Sensors**: fans (the icon spins with the RPM), whole-system power, every hwmon temperature named by its device, coloured from cool to critical
 - **Processes**: the busiest processes by CPU, with memory
 - **Services**: running system and user units, failed units highlighted
 
 Pick the refresh cadence (500 ms, 1 s, 2 s, 5 s, 10 s) and which side of the
-screen it sits on straight from the overview card. Two columns fill the whole
-height the screen leaves free: the line charts grow to take the spare height,
-and the processes and services lists show as many rows as fit.
+screen it sits on straight from the overview card; its gear button opens the
+rest of the settings. Two columns fill the whole height the screen leaves
+free: the line charts grow to take the spare height, and the processes and
+services lists show as many rows as fit. Values glide between samples, so the
+dashboard moves continuously instead of stepping once per refresh.
+
+Tested on Apple Silicon (Mac Studio M2 Max) under Asahi Linux. The AMD and
+NVIDIA GPU paths and x86 sensors are written but have not been tried on real
+hardware yet; reports are welcome.
 
 ## Install
 
 ```bash
-omarchy plugin add https://github.com/bfcavaco/Monitux.git --enable
+omarchy plugin add https://github.com/bfcavaco/Omasense.git --enable
 ```
 
-For frosted glass behind the cards, add a Hyprland layer rule (Lua config):
+For frosted glass behind the cards, add these Hyprland layer rules to
+`~/.config/hypr/looknfeel.lua`. The second one is the panel with blur turned
+off in its settings:
 
 ```lua
 hl.layer_rule({
-  match = { namespace = "^bfcavaco-monitux$" },
+  match = { namespace = "^bfcavaco-omasense$" },
   blur = true,
   ignore_alpha = 0.05,
   no_anim = true,
   animation = "none",
 })
+hl.layer_rule({
+  match = { namespace = "^bfcavaco-omasense-clear$" },
+  no_anim = true,
+  animation = "none",
+})
+```
+
+Show, hide or toggle it from a terminal or a key binding (the collector stops
+while it is hidden):
+
+```bash
+omarchy-shell bfcavaco.omasense toggle
 ```
 
 Needs `python3` (standard library only), `systemctl` and `ip`.
 
 ## Settings
 
-`~/.config/monitux/settings.json`, written by the controls on the overview card
+`~/.config/omasense/settings.json`, written by the controls on the overview card
 and re-read live when edited by hand:
 
 ```json
@@ -50,7 +70,12 @@ and re-read live when edited by hand:
   "side": "right",
   "ping": "1.1.1.1",
   "screens": [],
-  "compact": false
+  "compact": false,
+  "animations": true,
+  "opacity": 0.78,
+  "blur": true,
+  "autostart": true,
+  "hidden": []
 }
 ```
 
@@ -61,6 +86,11 @@ and re-read live when edited by hand:
 | `ping` | host pinged every 10 s for the latency figure; `""` or `"off"` turns the ping off |
 | `screens` | output names to show on, e.g. `["DP-1"]`; empty means every monitor |
 | `compact` | do not stretch to the screen height: fewer processes, no service list |
+| `animations` | `false` jumps straight to each new value and stops all motion |
+| `opacity` | card opacity, 0.2 to 1 (the settings show it as transparency) |
+| `blur` | frosted glass behind the cards (needs the layer rules above) |
+| `autostart` | `false` starts hidden at login; show it with `omarchy-shell bfcavaco.omasense show` |
+| `hidden` | cards to leave out: `cpu`, `gpu`, `memory`, `network`, `storage`, `sensors`, `processes`, `services` |
 
 ## Privacy and network
 
@@ -71,7 +101,7 @@ machine. The only network traffic is one ICMP ping every 10 seconds to the
 ## How it works
 
 `collector.py` samples the machine once per tick and prints one JSON line.
-`Monitux.qml` runs a single collector for the whole shell, keeps the history,
+`Omasense.qml` runs a single collector for the whole shell, keeps the history,
 and opens one `DesktopPanel` layer surface per screen, all bound to the same
 data, so three monitors cost one collector.
 

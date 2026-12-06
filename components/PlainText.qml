@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Commons
 
-// Every label in Monitux goes through here: plain text only, since process,
+// Every label in Omasense goes through here: plain text only, since process,
 // service and interface names come from the system and must never be read
 // as rich text.
 Text {

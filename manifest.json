@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "id": "bfcavaco.monitux",
-  "name": "Monitux",
+  "id": "bfcavaco.omasense",
+  "name": "Omasense",
   "version": "1.0.0",
   "author": "bfcavaco",
   "license": "MIT",
   "description": "System monitor on the desktop of every monitor: CPU, GPU, memory, disks, network, sensors, processes and services",
   "kinds": ["service"],
-  "entryPoints": { "service": "Monitux.qml" }
+  "entryPoints": { "service": "Omasense.qml" }
 }

@@ -14,24 +14,24 @@ import "components/Fmt.js" as Fmt
 PanelWindow {
   id: panel
 
-  property var monitux: null
+  property var omasense: null
   property string screenName: ""
-  readonly property var s: monitux ? monitux.sample : null
-  readonly property var h: monitux ? monitux.history : ({})
-  readonly property var pal: monitux ? monitux.pal : ({})
+  readonly property var s: omasense ? omasense.sample : null
+  readonly property var h: omasense ? omasense.history : ({})
+  readonly property var pal: omasense ? omasense.pal : ({})
   readonly property bool ready: s !== null
   readonly property int cardWidth: 380
   readonly property int gap: 10
   readonly property int edge: 16
 
-  visible: !remapping && (monitux ? monitux.shown && monitux.showOn(screenName) : false)
+  visible: !remapping && (omasense ? omasense.shown && omasense.showOn(screenName) : false)
   color: "transparent"
   exclusionMode: ExclusionMode.Normal
   WlrLayershell.layer: WlrLayer.Bottom
-  // Hyprland blurs what is behind "bfcavaco-monitux" only (looknfeel.lua).
+  // Hyprland blurs what is behind "bfcavaco-omasense" only (looknfeel.lua).
   // A layer surface keeps the namespace it was made with, so a change of
   // blur unmaps the panel for a moment and maps a new surface.
-  readonly property string layerName: monitux && !monitux.blur ? "bfcavaco-monitux-clear" : "bfcavaco-monitux"
+  readonly property string layerName: omasense && !omasense.blur ? "bfcavaco-omasense-clear" : "bfcavaco-omasense"
   WlrLayershell.namespace: layerName
   property bool remapping: false
   onLayerNameChanged: {
@@ -51,7 +51,7 @@ PanelWindow {
     top: true
     left: true
   }
-  readonly property bool onRight: monitux ? monitux.side === "right" : true
+  readonly property bool onRight: omasense ? omasense.side === "right" : true
   readonly property int sideX: onRight
     ? Math.max(edge, (screen ? screen.width : 2560) - implicitWidth - edge)
     : edge
@@ -101,13 +101,13 @@ PanelWindow {
   // so a sample arriving a little late never leaves the strip standing).
   // Live values glide for a little longer than one interval, so they are
   // always moving towards the latest sample and never sit still waiting.
-  readonly property bool animate: monitux ? monitux.animate : true
+  readonly property bool animate: omasense ? omasense.animate : true
   property bool settingsOpen: false
-  function cardOn(key) { return monitux ? monitux.cardShown(key) : true }
+  function cardOn(key) { return omasense ? omasense.cardShown(key) : true }
   // Every card but the overview, which holds these settings.
   readonly property var cardKeys: ["cpu", "gpu", "memory", "network", "storage", "sensors", "processes", "services"]
-  readonly property int glideMs: !animate ? 0 : monitux ? monitux.interval * 1000 + 150 : 5150
-  readonly property int slideMs: !animate ? 0 : monitux ? monitux.interval * 1000 + 40 : 5040
+  readonly property int glideMs: !animate ? 0 : omasense ? omasense.interval * 1000 + 150 : 5150
+  readonly property int slideMs: !animate ? 0 : omasense ? omasense.interval * 1000 + 40 : 5040
   // Every duration in the panel, so the animations setting stops them all.
   function dur(ms) { return animate ? Style.duration(ms) : 0 }
 
@@ -125,7 +125,7 @@ PanelWindow {
   readonly property int availableHeight: Math.max(400,
     (screen ? screen.height : 1440) - reserved[1] - reserved[3] - edge * 2)
 
-  readonly property bool fill: !(monitux && monitux.compact)
+  readonly property bool fill: !(omasense && omasense.compact)
   property int chartBonus: 0
   property int procRows: 6
   property int svcRows: 8
@@ -185,7 +185,7 @@ PanelWindow {
   // it is (the services list coming back after an empty answer) would
   // otherwise never prompt a new layout, and the panel would stay short.
   Connections {
-    target: panel.monitux
+    target: panel.omasense
     function onRevisionChanged() { panel.scheduleRelayout() }
   }
   onReadyChanged: scheduleRelayout()
@@ -228,7 +228,7 @@ PanelWindow {
           PlainText {
             id: hostName
             width: parent.width - uptimeLabel.implicitWidth - uptimeValue.implicitWidth - 18
-            text: panel.s ? panel.s.host : "Monitux"
+            text: panel.s ? panel.s.host : "Omasense"
             // Hidden under the logo, but still sets the line's size and the
             // baseline the uptime sits on.
             color: overviewLogo.visible ? "transparent" : panel.pal.bright
@@ -298,18 +298,23 @@ PanelWindow {
           }
         }
 
-        // Uptime on the host name's line, label before value, both sitting
-        // on the name's baseline so they stay clear of the model below.
-        // (Baselines are matched by offset: the name lives in the column.)
+        // Uptime in the top right corner, label before value on one baseline.
         PlainText {
           id: uptimeValue
           anchors.right: parent.right
-          y: hostName.y + hostName.baselineOffset - baselineOffset
+          // Top of the digits on the card's inner edge, so the gap above
+          // matches the gap to its right.
+          y: -(baselineOffset + uptimeInk.tightBoundingRect.y)
           text: panel.s ? Fmt.uptime(panel.s.uptime) : "—"
           color: panel.pal.accent
           font.pixelSize: Style.font.subtitle + 2
           font.bold: true
           elide: Text.ElideNone
+        }
+        TextMetrics {
+          id: uptimeInk
+          font: uptimeValue.font
+          text: "0123456789"
         }
         PlainText {
           id: uptimeLabel
@@ -342,13 +347,13 @@ PanelWindow {
             rightPadding: 2
           }
           Repeater {
-            model: panel.monitux ? panel.monitux.intervals : []
+            model: panel.omasense ? panel.omasense.intervals : []
             Chip {
               required property var modelData
               pal: panel.pal
               text: modelData < 1 ? Math.round(modelData * 1000) + "ms" : modelData + "s"
-              selected: panel.monitux.interval === modelData
-              onClicked: panel.monitux.updateSetting("interval", modelData)
+              selected: panel.omasense.interval === modelData
+              onClicked: panel.omasense.updateSetting("interval", modelData)
             }
           }
         }
@@ -359,8 +364,8 @@ PanelWindow {
           spacing: 5
           Chip {
             pal: panel.pal
-            text: panel.monitux && panel.monitux.side === "right" ? "\u{F10AA}" : "\u{F10AB}"
-            onClicked: panel.monitux.updateSetting("side", panel.monitux.side === "right" ? "left" : "right")
+            text: panel.omasense && panel.omasense.side === "right" ? "\u{F10AA}" : "\u{F10AB}"
+            onClicked: panel.omasense.updateSetting("side", panel.omasense.side === "right" ? "left" : "right")
           }
           Chip {
             pal: panel.pal
@@ -394,8 +399,8 @@ PanelWindow {
             label: strings.t("set.animations")
             Toggle {
               pal: panel.pal
-              checked: panel.monitux ? panel.monitux.animate : true
-              onToggled: value => panel.monitux.updateSetting("animations", value)
+              checked: panel.omasense ? panel.omasense.animate : true
+              onToggled: value => panel.omasense.updateSetting("animations", value)
             }
           }
           SettingRow {
@@ -408,9 +413,9 @@ PanelWindow {
                 width: 140
                 pal: panel.pal
                 from: 0; to: 0.8; stepSize: 0.01
-                value: panel.monitux ? 1 - panel.monitux.cardOpacity : 0.22
-                onMoved: v => panel.monitux.updateSetting("opacity", Math.round((1 - v) * 100) / 100, false)
-                onCommitted: v => panel.monitux.updateSetting("opacity", Math.round((1 - v) * 100) / 100)
+                value: panel.omasense ? 1 - panel.omasense.cardOpacity : 0.22
+                onMoved: v => panel.omasense.updateSetting("opacity", Math.round((1 - v) * 100) / 100, false)
+                onCommitted: v => panel.omasense.updateSetting("opacity", Math.round((1 - v) * 100) / 100)
               }
               PlainText {
                 anchors.verticalCenter: parent.verticalCenter
@@ -427,16 +432,16 @@ PanelWindow {
             label: strings.t("set.blur")
             Toggle {
               pal: panel.pal
-              checked: panel.monitux ? panel.monitux.blur : true
-              onToggled: value => panel.monitux.updateSetting("blur", value)
+              checked: panel.omasense ? panel.omasense.blur : true
+              onToggled: value => panel.omasense.updateSetting("blur", value)
             }
           }
           SettingRow {
             label: strings.t("set.autostart")
             Toggle {
               pal: panel.pal
-              checked: panel.monitux ? panel.monitux.autostart : true
-              onToggled: value => panel.monitux.updateSetting("autostart", value)
+              checked: panel.omasense ? panel.omasense.autostart : true
+              onToggled: value => panel.omasense.updateSetting("autostart", value)
             }
           }
           SettingRow {
@@ -444,13 +449,13 @@ PanelWindow {
             Row {
               spacing: 4
               Repeater {
-                model: panel.monitux ? panel.monitux.intervals : []
+                model: panel.omasense ? panel.omasense.intervals : []
                 Chip {
                   required property var modelData
                   pal: panel.pal
                   text: modelData < 1 ? Math.round(modelData * 1000) + "ms" : modelData + "s"
-                  selected: panel.monitux.interval === modelData
-                  onClicked: panel.monitux.updateSetting("interval", modelData)
+                  selected: panel.omasense.interval === modelData
+                  onClicked: panel.omasense.updateSetting("interval", modelData)
                 }
               }
             }
@@ -474,7 +479,7 @@ PanelWindow {
                   pal: panel.pal
                   text: strings.t(modelData)
                   selected: panel.cardOn(modelData)
-                  onClicked: panel.monitux.toggleCard(modelData)
+                  onClicked: panel.omasense.toggleCard(modelData)
                 }
               }
             }
@@ -489,8 +494,8 @@ PanelWindow {
                   required property string modelData
                   pal: panel.pal
                   text: strings.t("set." + modelData)
-                  selected: panel.monitux && panel.monitux.side === modelData
-                  onClicked: panel.monitux.updateSetting("side", modelData)
+                  selected: panel.omasense && panel.omasense.side === modelData
+                  onClicked: panel.omasense.updateSetting("side", modelData)
                 }
               }
             }
@@ -534,8 +539,8 @@ PanelWindow {
           height: 88 + panel.chartBonus
           series: [{ values: panel.h.cpu || [], color: panel.pal.blue }]
           fixedMax: 100
-          capacity: panel.monitux ? panel.monitux.capacity - 1 : 60
-          revision: panel.monitux ? panel.monitux.revision : 0
+          capacity: panel.omasense ? panel.omasense.capacity - 1 : 60
+          revision: panel.omasense ? panel.omasense.revision : 0
           slideMs: panel.slideMs
           gridColor: panel.pal.faint
         }
@@ -648,8 +653,8 @@ PanelWindow {
           height: 88 + panel.chartBonus
           series: [{ values: panel.h.gpu || [], color: panel.pal.magenta }]
           fixedMax: 100
-          capacity: panel.monitux ? panel.monitux.capacity - 1 : 60
-          revision: panel.monitux ? panel.monitux.revision : 0
+          capacity: panel.omasense ? panel.omasense.capacity - 1 : 60
+          revision: panel.omasense ? panel.omasense.revision : 0
           slideMs: panel.slideMs
           gridColor: panel.pal.faint
         }
@@ -728,8 +733,8 @@ PanelWindow {
           height: 88 + panel.chartBonus
           series: [{ values: panel.h.mem || [], color: panel.pal.green }]
           fixedMax: 100
-          capacity: panel.monitux ? panel.monitux.capacity - 1 : 60
-          revision: panel.monitux ? panel.monitux.revision : 0
+          capacity: panel.omasense ? panel.omasense.capacity - 1 : 60
+          revision: panel.omasense ? panel.omasense.revision : 0
           slideMs: panel.slideMs
           gridColor: panel.pal.faint
         }
@@ -865,8 +870,8 @@ PanelWindow {
         ]
         floorMax: 1250
         fillTop: 0.22
-        capacity: panel.monitux ? panel.monitux.capacity - 1 : 60
-        revision: panel.monitux ? panel.monitux.revision : 0
+        capacity: panel.omasense ? panel.omasense.capacity - 1 : 60
+        revision: panel.omasense ? panel.omasense.revision : 0
         slideMs: panel.slideMs
         gridColor: panel.pal.faint
         labelColor: panel.pal.muted
@@ -975,8 +980,8 @@ PanelWindow {
         ]
         floorMax: 1048576
         fillTop: 0.22
-        capacity: panel.monitux ? panel.monitux.capacity - 1 : 60
-        revision: panel.monitux ? panel.monitux.revision : 0
+        capacity: panel.omasense ? panel.omasense.capacity - 1 : 60
+        revision: panel.omasense ? panel.omasense.revision : 0
         slideMs: panel.slideMs
         gridColor: panel.pal.faint
         labelColor: panel.pal.muted
@@ -1092,7 +1097,7 @@ PanelWindow {
       }
 
       Connections {
-        target: panel.monitux
+        target: panel.omasense
         function onRevisionChanged() { sensorCard.syncSensors() }
       }
 
@@ -1288,7 +1293,7 @@ PanelWindow {
       }
 
       Connections {
-        target: panel.monitux
+        target: panel.omasense
         function onRevisionChanged() { procCard.syncProcs() }
       }
 

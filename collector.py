@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Monitux collector.
+"""Omasense collector.
 
 Reads /proc and /sys once per tick and prints one JSON object per line on
-stdout. Every Monitux window on every monitor reads the same stream, so the
+stdout. Every Omasense window on every monitor reads the same stream, so the
 machine is sampled once, whatever the number of screens.
 
 Usage: collector.py <interval-seconds, default 5> [ping-host]

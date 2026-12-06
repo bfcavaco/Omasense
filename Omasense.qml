@@ -5,7 +5,7 @@ import Quickshell.Hyprland
 import qs.Commons
 import qs.Commons as Commons
 
-// Monitux: a system monitor drawn on the desktop of every monitor.
+// Omasense: a system monitor drawn on the desktop of every monitor.
 //
 // One collector process samples the machine; every screen's panel binds to
 // the same sample and history here, so three monitors cost one collector.
@@ -18,7 +18,7 @@ Item {
 
   readonly property string home: Quickshell.env("HOME")
   readonly property string pluginDir: String(Qt.resolvedUrl(".")).replace(/^file:\/\//, "").replace(/\/$/, "")
-  readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || home + "/.config") + "/monitux"
+  readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || home + "/.config") + "/omasense"
   readonly property string settingsPath: configDir + "/settings.json"
   readonly property string themeColorsPath: home + "/.local/state/omarchy/current/theme/colors.toml"
 
@@ -88,9 +88,9 @@ Item {
     if (persist !== false) settingsFile.setText(JSON.stringify(next, null, 2) + "\n")
   }
 
-  // omarchy-shell bfcavaco.monitux show | hide | toggle
+  // omarchy-shell bfcavaco.omasense show | hide | toggle
   ShellIpc {
-    target: "bfcavaco.monitux"
+    target: "bfcavaco.omasense"
     function show() { root.shown = true }
     function hide() { root.shown = false }
     function toggle() { root.shown = !root.shown }
@@ -209,7 +209,7 @@ Item {
       onRead: data => root.ingest(data)
     }
     stderr: StdioCollector {
-      onStreamFinished: if (text.length) console.warn("monitux collector:", text.slice(0, 2000))
+      onStreamFinished: if (text.length) console.warn("omasense collector:", text.slice(0, 2000))
     }
     // Keep sampling: a collector that dies is started again after a pause;
     // one stopped for a new cadence starts again straight away.
@@ -260,7 +260,7 @@ Item {
       required property var modelData
       screen: modelData
       screenName: modelData.name
-      monitux: root
+      omasense: root
     }
   }
 }
