@@ -333,12 +333,20 @@ PanelWindow {
       }
 
       Row {
+        id: cpuStats
         width: parent.width
         readonly property real cell: width / 3
+        // Whole-machine power from the SMC/hwmon; falls back to the load
+        // average where the hardware reports no such sensor.
+        readonly property bool hasPower: !!(panel.s && panel.s.sensors && panel.s.sensors.powerW)
+        property real powerShown: hasPower ? panel.s.sensors.powerW : 0
+        Behavior on powerShown { Glide { span: panel.glideMs } }
         Stat {
           width: parent.cell
-          label: strings.t("load")
-          value: panel.s ? panel.s.cpu.load.map(function(v) { return v.toFixed(1) }).join(" ") : "—"
+          label: strings.t(cpuStats.hasPower ? "totalPower" : "load")
+          value: !panel.s ? "—"
+            : cpuStats.hasPower ? cpuStats.powerShown.toFixed(1) + " W"
+            : panel.s.cpu.load.map(function(v) { return v.toFixed(1) }).join(" ")
           labelColor: panel.pal.muted; valueColor: panel.pal.text
         }
         Stat {

@@ -42,5 +42,6 @@
   "dev.wifi": "Wi-Fi",
   "dev.audio": "Audio amp",
   "dev.board": "Board",
-  "dev.other": "Sensor"
+  "dev.other": "Sensor",
+  "totalPower": "System power"
 }
