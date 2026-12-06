@@ -62,6 +62,9 @@ function smooth(points, steps) {
       var t3 = t2 * t
       var x = 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3)
       var y = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
+      // No overshoot: the curve stays between the two samples it joins, so
+      // a run at 100% never bulges past the top of the chart.
+      y = Math.max(Math.min(p1.y, p2.y), Math.min(Math.max(p1.y, p2.y), y))
       out.push(Qt.point(x, y))
     }
   }

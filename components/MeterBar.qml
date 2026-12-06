@@ -19,6 +19,9 @@ Item {
   property real shownSecondary: Math.max(0, Math.min(1 - shownValue, secondary))
   Behavior on shownValue { Glide { span: bar.glideMs } }
   Behavior on shownSecondary { Glide { span: bar.glideMs } }
+  // Kept within the track even when a glide runs a hair past its target.
+  readonly property real fillA: Math.max(0, Math.min(1, shownValue))
+  readonly property real fillB: Math.max(0, Math.min(1 - fillA, shownSecondary))
 
   Rectangle {
     anchors.fill: parent
@@ -26,18 +29,18 @@ Item {
     color: bar.trackColor
   }
   Rectangle {
-    x: bar.width * bar.shownValue - radius
-    width: bar.shownSecondary > 0 ? bar.width * bar.shownSecondary + radius : 0
+    x: bar.width * bar.fillA - radius
+    width: bar.fillB > 0 ? bar.width * bar.fillB + radius : 0
     height: parent.height
     radius: height / 2
     color: bar.secondaryColor
   }
   Rectangle {
-    width: Math.max(height, bar.width * bar.shownValue)
+    width: Math.max(height, bar.width * bar.fillA)
     height: parent.height
     radius: height / 2
     color: bar.color
-    visible: bar.shownValue > 0.002
+    visible: bar.fillA > 0.002
     Behavior on color { ColorAnimation { duration: Style.duration(bar.glideMs) } }
   }
 }

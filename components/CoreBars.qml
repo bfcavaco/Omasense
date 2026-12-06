@@ -44,7 +44,7 @@ Item {
           anchors.bottom: parent.bottom
           width: parent.width
           radius: 3
-          height: Math.max(3, parent.height * core.load / 100)
+          height: Math.max(3, Math.min(parent.height, parent.height * core.load / 100))
           color: Fmt.loadColor(core.load, root.okColor, root.warnColor, root.badColor)
           Behavior on height { Glide { span: root.glideMs } }
           Behavior on color { ColorAnimation { duration: Style.duration(root.glideMs) } }

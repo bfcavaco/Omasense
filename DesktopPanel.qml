@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -228,7 +229,9 @@ PanelWindow {
             id: hostName
             width: parent.width - uptimeLabel.implicitWidth - uptimeValue.implicitWidth - 18
             text: panel.s ? panel.s.host : "Monitux"
-            color: panel.pal.bright
+            // Hidden under the logo, but still sets the line's size and the
+            // baseline the uptime sits on.
+            color: overviewLogo.visible ? "transparent" : panel.pal.bright
             font.pixelSize: Style.font.display
             font.bold: true
           }
@@ -243,6 +246,55 @@ PanelWindow {
             text: panel.s ? panel.s.os + " · " + panel.s.kernel : ""
             color: panel.pal.muted
             font.pixelSize: Style.font.caption + 2
+          }
+        }
+
+        // On an Omarchy host named "omarchy", the Omarchy wordmark in a
+        // gradient of the theme's colours, drawn over the name's own ink.
+        TextMetrics {
+          id: hostInk
+          font: hostName.font
+          text: hostName.text
+        }
+        Item {
+          id: overviewLogo
+          readonly property string svg: (Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy") + "/logo.svg"
+          visible: !!(panel.s && String(panel.s.host).toLowerCase() === "omarchy") && logoImg.status === Image.Ready
+          x: hostName.x + hostInk.tightBoundingRect.x
+          y: hostName.y + hostName.baselineOffset + hostInk.tightBoundingRect.y
+          height: hostInk.tightBoundingRect.height
+          width: height * 1215 / 285
+
+          Image {
+            id: logoImg
+            anchors.fill: parent
+            source: "file://" + overviewLogo.svg
+            sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
+            fillMode: Image.PreserveAspectFit
+            smooth: true
+            visible: false
+            layer.enabled: true
+          }
+          Rectangle {
+            id: logoGradient
+            anchors.fill: parent
+            visible: false
+            layer.enabled: true
+            gradient: Gradient {
+              orientation: Gradient.Horizontal
+              GradientStop { position: 0.0; color: panel.pal.accent }
+              GradientStop { position: 0.5; color: panel.pal.magenta }
+              GradientStop { position: 1.0; color: panel.pal.cyan }
+            }
+          }
+          MultiEffect {
+            anchors.fill: parent
+            source: logoGradient
+            maskEnabled: true
+            maskSource: logoImg
+            // Follow the mask's own antialiased alpha.
+            maskThresholdMin: 0.5
+            maskSpreadAtMin: 1.0
           }
         }
 
@@ -527,7 +579,7 @@ PanelWindow {
         Behavior on sys { Glide { span: panel.glideMs } }
         Behavior on io { Glide { span: panel.glideMs } }
 
-        function pct(v) { return (v < 10 ? v.toFixed(1) : Math.round(v)) + "%" }
+        function pct(v) { v = Math.max(0, Math.min(100, v)); return (v < 10 ? v.toFixed(1) : Math.round(v)) + "%" }
 
         Stat {
           width: parent.cell
@@ -1314,7 +1366,7 @@ PanelWindow {
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideNone
             // Small shares of a 12-core machine need the second decimal.
-            text: procRow.cpuShown.toFixed(procRow.cpuShown < 1 ? 2 : 1) + "%"
+            text: Math.max(0, procRow.cpuShown).toFixed(procRow.cpuShown < 1 ? 2 : 1) + "%"
             color: panel.pal.text
             font.pixelSize: Style.font.caption + 2
             font.bold: true
