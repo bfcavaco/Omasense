@@ -144,9 +144,12 @@ machine. The network traffic is:
 ## How it works
 
 `collector.py` samples the machine once per tick and prints one JSON line.
-`Omasense.qml` runs a single collector for the whole shell, keeps the history,
+`Service.qml` runs a single collector for the whole shell, keeps the history,
 and opens one `DesktopPanel` layer surface per screen, all bound to the same
-data, so three monitors cost one collector.
+data, so three monitors cost one collector. `Omasense.qml`, the entry point,
+loads it through a link with a new name in `$XDG_RUNTIME_DIR/omasense-live`
+each time the shell loads the plugin: Qt keeps compiled QML by path, so this
+is what lets an update run its new code without restarting the shell.
 
 ## License
 

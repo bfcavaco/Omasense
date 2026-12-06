@@ -342,7 +342,9 @@ PanelWindow {
 
         PlainText {
           anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
+          // Its baseline on the buttons' bottom edge: the text has no
+          // descenders, so its ink ends where they do.
+          anchors.baseline: buttons.bottom
           text: panel.omasense && panel.omasense.version ? "Omasense v" + panel.omasense.version : ""
           color: panel.pal.muted
           font.pixelSize: Style.font.caption + 1

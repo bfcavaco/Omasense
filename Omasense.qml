@@ -1,404 +1,43 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
-import qs.Commons
-import qs.Commons as Commons
 
-// Omasense: a system monitor drawn on the desktop of every monitor.
-//
-// One collector process samples the machine; every screen's panel binds to
-// the same sample and history here, so three monitors cost one collector.
+// The entry point the shell loads. The shell keeps compiled QML by file
+// URL, and QML cannot clear that cache, so a plugin reloaded after an
+// update would run its old code. This loads the plugin itself (Service.qml
+// and everything it imports) through a link with a new name each time, a
+// path Qt has not seen, so every load compiles the files on disk. Only
+// this small file can stay cached, and it rarely changes.
 Item {
-  id: root
+  id: entry
   visible: false
 
+  // Set by the shell, handed on to the service.
   property var shell: null
   property var manifest: null
-  // Shown on the overview card; from the manifest the shell hands over,
-  // else read from the plugin's own manifest.json.
-  readonly property string version: manifest && manifest.version ? String(manifest.version) : fileVersion
-  property string fileVersion: ""
-  FileView {
-    path: root.pluginDir + "/manifest.json"
-    printErrors: false
-    onLoaded: { try { root.fileVersion = String(JSON.parse(text()).version || "") } catch (e) {} }
-  }
 
-  readonly property string home: Quickshell.env("HOME")
   readonly property string pluginDir: String(Qt.resolvedUrl(".")).replace(/^file:\/\//, "").replace(/\/$/, "")
-  readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || home + "/.config") + "/omasense"
-  readonly property string settingsPath: configDir + "/settings.json"
-  readonly property string themeColorsPath: home + "/.local/state/omarchy/current/theme/colors.toml"
+  readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+  readonly property string linkRoot: runtimeDir + "/omasense-live"
+  readonly property string tag: String(Date.now())
+  // Where Service.qml is loaded from: the fresh link, or the plugin folder
+  // itself if the link could not be made.
+  property string loadDir: ""
 
-  // ---------------------------------------------------------------- settings
-
-  readonly property var intervals: [0.5, 1, 2, 5, 10]
-  readonly property var defaults: ({ interval: 5, side: "right", ping: "1.1.1.1", screens: [], compact: false, animations: true, opacity: 0.78, blur: true, autostart: true, hidden: [], updates: true })
-  property var settings: defaults
-  readonly property real interval: {
-    var v = Number(settings.interval)
-    return intervals.indexOf(v) !== -1 ? v : 5
-  }
-  readonly property string side: settings.side === "left" ? "left" : "right"
-  readonly property bool compact: !!settings.compact
-  readonly property string pingHost: typeof settings.ping === "string" ? settings.ping : "1.1.1.1"
-  readonly property bool animate: settings.animations !== false
-  readonly property real cardOpacity: {
-    var v = Number(settings.opacity)
-    return isNaN(v) ? 0.78 : Math.max(0.2, Math.min(1, v))
-  }
-  readonly property bool blur: settings.blur !== false
-  readonly property bool autostart: settings.autostart !== false
-  readonly property bool checkUpdates: settings.updates !== false
-  readonly property var hiddenCards: Array.isArray(settings.hidden) ? settings.hidden : []
-  function cardShown(key) { return hiddenCards.indexOf(key) === -1 }
-  function toggleCard(key) {
-    var next = hiddenCards.filter(function(k) { return k !== key })
-    if (next.length === hiddenCards.length) next.push(key)
-    updateSetting("hidden", next)
-  }
-
-  // Whether the panels are up. At shell start that is the autostart
-  // setting; after that only show/hide/toggle (IPC or the panel) change it.
-  property bool shown: false
-  property bool startDecided: false
-  // The window (all cards in tabs, process table). Opened from the
-  // overview card or IPC; closing it the usual way sets this back.
-  property bool windowOpen: false
-  property string windowTab: "cpu"
-  // The collector runs only while the panels or the window are up.
-  readonly property bool sampling: shown || windowOpen
-  onSamplingChanged: {
-    if (sampling) {
-      collector.running = true
-    } else {
-      restart.stop()
-      collector.running = false
-    }
-  }
-  function decideStart(auto) {
-    if (startDecided) return
-    startDecided = true
-    shown = auto
-  }
-
-  function applySettingsText(text) {
-    var parsed = null
-    try { parsed = JSON.parse(text) } catch (e) { parsed = null }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return
-    var next = ({})
-    for (var d in defaults) next[d] = defaults[d]
-    for (var k in parsed) next[k] = parsed[k]
-    if (JSON.stringify(next) !== JSON.stringify(settings)) settings = next
-  }
-
-  // persist false changes the live value only (a slider mid-drag); the
-  // file is written when the value is committed.
-  function updateSetting(key, value, persist) {
-    var next = ({})
-    for (var k in settings) next[k] = settings[k]
-    next[key] = value
-    settings = next
-    if (persist !== false) settingsFile.setText(JSON.stringify(next, null, 2) + "\n")
-  }
-
-  // omarchy-shell bfcavaco.omasense show | hide | toggle | openWindow | closeWindow | toggleWindow
-  //   | openTab <tab> | checkUpdate | update | updateStatus
-  ShellIpc {
-    target: "bfcavaco.omasense"
-    function show() { root.shown = true }
-    function hide() { root.shown = false }
-    function toggle() { root.shown = !root.shown }
-    function openWindow() { root.windowOpen = true }
-    function closeWindow() { root.windowOpen = false }
-    function toggleWindow() { root.windowOpen = !root.windowOpen }
-    // cpu, gpu, memory, network, storage, sensors, processes or services
-    function openTab(tab: string) { root.windowTab = tab; root.windowOpen = true }
-    function checkUpdate() { root.checkForUpdate() }
-    function update() { root.applyUpdate() }
-    // "available 2", "idle 0", ...
-    function updateStatus(): string { return root.updateState + " " + root.updateCount }
-  }
-
-  // --------------------------------------------------------------- updates
-  //
-  // Installed with `omarchy plugin add`, the plugin folder is a git clone.
-  // Every few hours it asks GitHub for the latest commit; when that commit
-  // is ahead of the installed one, the overview card offers an update,
-  // which `omarchy plugin update` applies (fast-forward only, validated,
-  // rolled back on failure, plugins reloaded).
-
-  readonly property string pluginId: "bfcavaco.omasense"
-  // "idle", "checking", "available", "updating" or "failed".
-  property string updateState: "idle"
-  property int updateCount: 0
-
-  readonly property string updateCheckScript: [
-    "dir=$1",
-    "[ -d \"$dir/.git\" ] || exit 3",
-    "export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -oBatchMode=yes'",
-    "timeout 60 git -C \"$dir\" fetch --quiet origin HEAD || exit 2",
-    "head=$(git -C \"$dir\" rev-parse HEAD) || exit 2",
-    "new=$(git -C \"$dir\" rev-parse FETCH_HEAD) || exit 2",
-    "[ \"$head\" = \"$new\" ] && { echo 0; exit 0; }",
-    // A local checkout ahead of GitHub (unpushed work) is not an update.
-    "git -C \"$dir\" merge-base --is-ancestor HEAD FETCH_HEAD || { echo 0; exit 0; }",
-    "git -C \"$dir\" rev-list --count HEAD..FETCH_HEAD"
-  ].join("\n")
-
-  function checkForUpdate() {
-    if (updateState === "updating" || updateCheck.running) return
-    updateCheck.running = true
-  }
-
-  function applyUpdate() {
-    if (updateState === "updating" || updater.running) return
-    updateState = "updating"
-    updater.running = true
-  }
-
+  // Links from earlier loads go: the service they served is gone.
   Process {
-    id: updateCheck
-    command: ["bash", "-c", root.updateCheckScript, "omasense-update-check", root.pluginDir]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        var n = parseInt(text.trim(), 10)
-        if (isNaN(n)) return
-        root.updateCount = n
-        if (root.updateState !== "updating") root.updateState = n > 0 ? "available" : "idle"
-      }
-    }
-  }
-
-  Process {
-    id: updater
-    command: ["omarchy-plugin-update", root.pluginId, "--yes"]
-    stderr: StdioCollector {
-      onStreamFinished: if (text.length) console.warn("omasense update:", text.slice(0, 2000))
-    }
-    // Reloading the plugins keeps the QML already loaded (the shell's
-    // cache clear is not there in QML), so the new version would only run
-    // after a restart, which blanks the screen. A soft reload of the shell
-    // reads every file again and keeps its windows, wallpaper included.
-    // An error means it did not go through (local changes, network,
-    // validation).
-    onExited: (code, status) => {
-      if (code === 0) {
-        root.updateState = "idle"
-        root.updateCount = 0
-        Quickshell.reload(false)
-      } else {
-        root.updateState = "failed"
-      }
-    }
-  }
-
-  // First look shortly after start, then every six hours.
-  Timer {
-    interval: 45 * 1000
-    running: root.checkUpdates
-    onTriggered: root.checkForUpdate()
-  }
-  Timer {
-    interval: 6 * 60 * 60 * 1000
-    running: root.checkUpdates
-    repeat: true
-    onTriggered: root.checkForUpdate()
-  }
-
-  function showOn(name) {
-    var list = settings.screens
-    if (!Array.isArray(list) || list.length === 0) return true
-    return list.indexOf(name) !== -1
-  }
-  // Show or hide the cards on one monitor. Every monitor on is stored as
-  // [] (so a monitor plugged in later shows them too), and the last
-  // monitor showing them stays on: its settings are the way back.
-  function toggleScreen(name) {
-    var all = Quickshell.screens.map(function(s) { return s.name })
-    var list = settings.screens
-    var next = Array.isArray(list) && list.length ? list.slice() : all.slice()
-    var i = next.indexOf(name)
-    if (i !== -1) next.splice(i, 1)
-    else next.push(name)
-    if (!all.some(function(n) { return next.indexOf(n) !== -1 })) return
-    updateSetting("screens", all.every(function(n) { return next.indexOf(n) !== -1 }) ? [] : next)
-  }
-
-  Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", root.configDir])
-
-  FileView {
-    id: settingsFile
-    path: root.settingsPath
-    watchChanges: true
-    printErrors: false
-    onFileChanged: reload()
-    onLoaded: {
-      root.applySettingsText(text())
-      root.decideStart(root.autostart)
-    }
-    // No settings file yet: the defaults, which start shown.
-    onLoadFailed: root.decideStart(true)
-  }
-
-  // ------------------------------------------------------------------ theme
-
-  // The Omarchy palette, read straight from the current theme so the charts
-  // can use its greens, blues and reds as well as the shell's accent.
-  property var themeColors: ({})
-
-  FileView {
-    path: root.themeColorsPath
-    watchChanges: true
-    printErrors: false
-    onFileChanged: reload()
-    onLoaded: {
-      var out = ({})
-      var lines = text().split("\n")
-      for (var i = 0; i < lines.length; i++) {
-        var m = lines[i].match(/^\s*([a-z_]+)\s*=\s*"(#[0-9a-fA-F]{6,8})"/)
-        if (m) out[m[1]] = m[2]
-      }
-      root.themeColors = out
-    }
-  }
-
-  function themeColor(key, fallback) {
-    var v = themeColors[key]
-    return v ? v : fallback
-  }
-
-  readonly property var pal: ({
-    text: Commons.Color.foreground,
-    bright: themeColor("bright_foreground", Commons.Color.foreground),
-    muted: Util.alpha(Commons.Color.foreground, 0.55),
-    faint: Util.alpha(Commons.Color.foreground, 0.08),
-    background: Commons.Color.background,
-    accent: Commons.Color.accent,
-    card: Util.alpha(Commons.Color.background, cardOpacity),
-    motion: animate,
-    cardBorder: Util.alpha(Commons.Color.foreground, 0.09),
-    radius: Math.max(16, Style.cornerRadius),
-    ok: themeColor("green", "#9ece6a"),
-    warn: Commons.Color.warning,
-    bad: Commons.Color.urgent,
-    blue: themeColor("blue", "#7aa2f7"),
-    cyan: themeColor("cyan", "#449dab"),
-    magenta: themeColor("magenta", "#ad8ee6"),
-    yellow: themeColor("yellow", "#e0af68"),
-    orange: themeColor("orange", "#eb927b"),
-    green: themeColor("green", "#9ece6a"),
-    red: themeColor("red", "#f7768e")
-  })
-
-  // ---------------------------------------------------------------- samples
-
-  readonly property int capacity: 61
-  property var sample: null
-  property int revision: 0
-  property var history: ({ cpu: [], cores: [], gpu: [], mem: [], swap: [], rx: [], tx: [], read: [], write: [] })
-
-  function push(list, v) {
-    var out = list.slice(Math.max(0, list.length - capacity))
-    out.push(Number(v) || 0)
-    return out
-  }
-
-  function ingest(line) {
-    var s
-    try { s = JSON.parse(line) } catch (e) { return }
-    if (!s || typeof s !== "object" || !s.cpu) return
-    var h = history
-    var memPct = s.mem && s.mem.total ? s.mem.used / s.mem.total * 100 : 0
-    var swapPct = s.mem && s.mem.swapTotal ? s.mem.swapUsed / s.mem.swapTotal * 100 : 0
-    history = {
-      cpu: push(h.cpu, s.cpu.total),
-      // One history per core, for the window's per-core list.
-      cores: (s.cpu.cores || []).map(function(v, i) { return push((h.cores || [])[i] || [], v) }),
-      gpu: push(h.gpu, s.gpu && s.gpu.util !== null ? s.gpu.util : 0),
-      mem: push(h.mem, memPct),
-      swap: push(h.swap || [], swapPct),
-      rx: push(h.rx, s.net ? s.net.rx : 0),
-      tx: push(h.tx, s.net ? s.net.tx : 0),
-      read: push(h.read, s.io ? s.io.read : 0),
-      write: push(h.write, s.io ? s.io.write : 0)
-    }
-    sample = s
-    revision += 1
-  }
-
-  Process {
-    id: collector
-    command: ["python3", "-I", root.pluginDir + "/collector.py", String(root.interval), root.pingHost || "off"]
-    running: false
-    stdout: SplitParser {
-      splitMarker: "\n"
-      onRead: data => root.ingest(data)
-    }
-    stderr: StdioCollector {
-      onStreamFinished: if (text.length) console.warn("omasense collector:", text.slice(0, 2000))
-    }
-    // Keep sampling: a collector that dies is started again after a pause;
-    // one stopped for a new cadence starts again straight away.
-    onExited: (code, status) => {
-      if (!root.sampling) return
-      restart.interval = root.quickRestart ? 30 : 2000
-      root.quickRestart = false
-      restart.restart()
-    }
-  }
-
-  property bool quickRestart: false
-
-  Timer {
-    id: restart
-    onTriggered: collector.running = root.sampling
-  }
-
-  // A new cadence or ping host means a new collector.
-  onIntervalChanged: restartCollector()
-  onPingHostChanged: restartCollector()
-  function restartCollector() {
-    if (!collector.running) return
-    quickRestart = true
-    collector.running = false
-  }
-
-  // Panels size themselves to the height a bar leaves free; Hyprland's
-  // monitor records carry that reserved area. Refresh them every few
-  // seconds, as a bar that is shown or hidden does not announce itself: the
-  // Omarchy bar reserves its height for a moment at startup, before it reads
-  // its auto-hide setting, and a slow refresh would leave the panel that
-  // much short until the next one.
-  Timer {
-    interval: 3000
     running: true
-    repeat: true
-    triggeredOnStart: true
-    onTriggered: Hyprland.refreshMonitors()
+    command: ["sh", "-c", 'mkdir -p "$1" && find "$1" -mindepth 1 -maxdepth 1 -type l ! -name "$3" -delete && ln -sfn "$2" "$1/$3"',
+              "omasense-link", entry.linkRoot, entry.pluginDir, entry.tag]
+    onExited: (code, status) => entry.loadDir = code === 0 ? entry.linkRoot + "/" + entry.tag : entry.pluginDir
   }
 
-  // ------------------------------------------------------------------ window
-
-  LazyLoader {
-    active: root.windowOpen
-    SystemWindow {
-      omasense: root
-      visible: true
-    }
-  }
-
-  // ------------------------------------------------------------------ panels
-
-  Variants {
-    model: Quickshell.screens
-
-    DesktopPanel {
-      required property var modelData
-      screen: modelData
-      screenName: modelData.name
-      omasense: root
+  Loader {
+    active: entry.loadDir !== ""
+    source: active ? "file://" + entry.loadDir + "/Service.qml" : ""
+    onLoaded: {
+      item.shell = Qt.binding(function() { return entry.shell })
+      item.manifest = Qt.binding(function() { return entry.manifest })
     }
   }
 }

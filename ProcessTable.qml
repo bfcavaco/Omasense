@@ -409,13 +409,13 @@ Item {
             readonly property bool paused: rowItem.modelData.state === "T"
             enabled: paused || !table.protectedFromPause(rowItem.modelData)
             glyph: paused ? "\u{F040A}" : "\u{F03E4}"
-            tint: table.pal.warn || "orange"
+            tint: table.pal.yellow || "yellow"
             tip: strings.t(paused ? "proc.resume" : "proc.pause")
             onClicked: { table.selectedPid = rowItem.modelData.pid; table.togglePause() }
           }
           RoundAction {
             glyph: "\u{F0156}"
-            tint: table.pal.bad || "red"
+            tint: table.pal.red || "red"
             tip: strings.t("proc.terminate")
             onClicked: { table.selectedPid = rowItem.modelData.pid; table.ask("TERM") }
           }
@@ -553,26 +553,34 @@ Item {
     font.bold: bold
   }
 
-  // A small round button with an icon, coloured on hover.
+  // A small round button tinted with its colour, its icon's ink centred
+  // (the glyph's box is not), the same way the chips centre theirs.
   component RoundAction: Rectangle {
     id: ra
     property string glyph: ""
     property color tint: "white"
     property string tip: ""
     signal clicked()
-    width: table.rowH - 6; height: width; radius: width / 2
+    // An even size, so the even-sized icons can sit exactly in the middle.
+    width: 2 * Math.round((table.rowH - 6) / 2); height: width; radius: width / 2
+    // Translucent, like the rest of Omasense: the colour shows through the
+    // card, stronger on hover, and the icon takes it in full.
     opacity: enabled ? 1 : 0.35
-    color: raMouse.containsMouse && enabled ? Qt.alpha(tint, 0.22) : Qt.rgba(1, 1, 1, 0.06)
+    color: Qt.alpha(tint, raMouse.containsMouse && enabled ? 0.42 : 0.22)
     border.width: 1
-    border.color: raMouse.containsMouse && enabled ? Qt.alpha(tint, 0.6) : Qt.rgba(1, 1, 1, 0.08)
-    TextMetrics { id: raInk; font.family: Style.fontFamily; font.pixelSize: table.fontPx - 1; text: ra.glyph }
+    border.color: Qt.alpha(tint, 0.35)
+    TextMetrics { id: raInk; font: raLabel.font; text: ra.glyph }
     PlainText {
-      // Centre the glyph's ink, not its text box.
-      x: ra.width / 2 - (raInk.tightBoundingRect.x + raInk.tightBoundingRect.width / 2)
-      y: ra.height / 2 - (baselineOffset + raInk.tightBoundingRect.y + raInk.tightBoundingRect.height / 2)
+      id: raLabel
+      x: Math.round(ra.width / 2 - (raInk.tightBoundingRect.x + raInk.tightBoundingRect.width / 2))
+      y: Math.round(ra.height / 2 - (baselineOffset + raInk.tightBoundingRect.y + raInk.tightBoundingRect.height / 2))
+      // Placed exactly where measured: native rendering snaps glyphs to
+      // the pixel grid, which leaves them a pixel off centre.
+      renderType: Text.QtRendering
       text: ra.glyph
-      color: raMouse.containsMouse && ra.enabled ? ra.tint : (table.pal.muted || "gray")
+      color: ra.tint
       font.pixelSize: table.fontPx - 1
+      font.bold: true
       elide: Text.ElideNone
     }
     MouseArea {
