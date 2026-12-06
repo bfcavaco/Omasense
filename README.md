@@ -103,6 +103,12 @@ validated, rolled back if validation fails, then the plugins reload. A
 warning sign takes its place if the update could not be applied, for example
 when the plugin folder has local changes.
 
+```bash
+omarchy-shell bfcavaco.omasense checkUpdate   # look now
+omarchy-shell bfcavaco.omasense updateStatus  # e.g. "available 2"
+omarchy-shell bfcavaco.omasense update        # same as the button
+```
+
 ## Privacy and network
 
 All figures come from `/proc`, `/sys`, `systemctl` and `ip` on your own

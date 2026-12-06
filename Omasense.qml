@@ -89,7 +89,7 @@ Item {
     if (persist !== false) settingsFile.setText(JSON.stringify(next, null, 2) + "\n")
   }
 
-  // omarchy-shell bfcavaco.omasense show | hide | toggle | checkUpdate | update
+  // omarchy-shell bfcavaco.omasense show | hide | toggle | checkUpdate | update | updateStatus
   ShellIpc {
     target: "bfcavaco.omasense"
     function show() { root.shown = true }
@@ -97,6 +97,8 @@ Item {
     function toggle() { root.shown = !root.shown }
     function checkUpdate() { root.checkForUpdate() }
     function update() { root.applyUpdate() }
+    // "available 2", "idle 0", ...
+    function updateStatus(): string { return root.updateState + " " + root.updateCount }
   }
 
   // --------------------------------------------------------------- updates
