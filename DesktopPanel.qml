@@ -531,18 +531,51 @@ PanelWindow {
               color: panel.pal.text
               font.pixelSize: Style.font.caption + 2
             }
-            Flow {
+            // One card per line with its switch on the right; three lines
+            // show, the rest scroll.
+            Item {
+              id: cardList
               width: parent.width
-              spacing: 4
-              Repeater {
-                model: panel.cardKeys
-                Chip {
-                  required property string modelData
-                  pal: panel.pal
-                  text: strings.t(modelData)
-                  selected: panel.cardOn(modelData)
-                  onClicked: panel.omasense.toggleCard(modelData)
+              readonly property int rowH: 26
+              height: Math.min(3, panel.cardKeys.length) * rowH
+              clip: true
+              Flickable {
+                id: cardFlick
+                anchors.fill: parent
+                contentWidth: width
+                contentHeight: cardRows.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                Column {
+                  id: cardRows
+                  width: cardFlick.width - 10
+                  Repeater {
+                    model: panel.cardKeys
+                    Item {
+                      required property string modelData
+                      width: cardRows.width
+                      height: cardList.rowH
+                      SettingRow {
+                        anchors.verticalCenter: parent.verticalCenter
+                        label: strings.t(modelData)
+                        Toggle {
+                          pal: panel.pal
+                          checked: panel.cardOn(modelData)
+                          onToggled: value => { if (value !== panel.cardOn(modelData)) panel.omasense.toggleCard(modelData) }
+                        }
+                      }
+                    }
+                  }
                 }
+              }
+              // A thin scroll indicator.
+              Rectangle {
+                visible: cardFlick.contentHeight > cardFlick.height
+                anchors.right: parent.right
+                width: 3
+                radius: 1.5
+                color: Qt.rgba(1, 1, 1, 0.18)
+                y: cardFlick.visibleArea.yPosition * cardFlick.height
+                height: Math.max(16, cardFlick.visibleArea.heightRatio * cardFlick.height)
               }
             }
           }

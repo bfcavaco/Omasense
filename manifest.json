@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "bfcavaco.omasense",
   "name": "Omasense",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "author": "bfcavaco",
   "license": "MIT",
   "description": "System monitor on the desktop of every monitor: CPU, GPU, memory, disks, network, sensors, processes and services",

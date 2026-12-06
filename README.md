@@ -130,6 +130,7 @@ too, but it reloads every plugin.
 omarchy-shell bfcavaco.omasense checkUpdate   # look now
 omarchy-shell bfcavaco.omasense updateStatus  # e.g. "available 2"
 omarchy-shell bfcavaco.omasense update        # same as the button
+omarchy-shell bfcavaco.omasense reload        # load the running version again
 ```
 
 ## Privacy and network

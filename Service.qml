@@ -120,6 +120,9 @@ Item {
     function openTab(tab: string) { root.windowTab = tab; root.windowOpen = true }
     function checkUpdate() { root.checkForUpdate() }
     function update() { root.applyUpdate() }
+    // Load the running version's files again, in place (only with the
+    // current entry point; no plugin folder is touched).
+    function reload(): void { if (root.host && typeof root.host.reload === "function") root.host.reload() }
     // "available 2", "idle 0", ...
     function updateStatus(): string { return root.updateState + " " + root.updateCount }
   }
