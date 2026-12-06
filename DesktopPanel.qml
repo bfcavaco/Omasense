@@ -345,6 +345,8 @@ PanelWindow {
           anchors.verticalCenter: parent.verticalCenter
 
           PlainText {
+            // Gives its room to the update button while that is shown.
+            visible: !panel.omasense || ["available", "updating", "failed"].indexOf(panel.omasense.updateState) === -1
             anchors.verticalCenter: parent.verticalCenter
             text: "\u{F0450}"
             color: panel.pal.muted
@@ -378,6 +380,13 @@ PanelWindow {
             // fill while an update waits, a warning sign if one failed.
             text: st === "failed" ? "\u{F0026}" : st === "updating" ? "\u{F0450}" : "\u{F06B0}"
             onClicked: if (st !== "updating") panel.omasense.applyUpdate()
+          }
+          // Opens Omasense as a window: every card in tabs, process table.
+          Chip {
+            pal: panel.pal
+            text: "\u{F03CC}"
+            selected: panel.omasense ? panel.omasense.windowOpen : false
+            onClicked: panel.omasense.windowOpen = !panel.omasense.windowOpen
           }
           Chip {
             pal: panel.pal

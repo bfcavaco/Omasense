@@ -22,8 +22,21 @@ import sys
 import threading
 import time
 
-INTERVAL = max(0.25, min(60.0, float(sys.argv[1]) if len(sys.argv) > 1 else 5.0))
-PING_HOST = sys.argv[2] if len(sys.argv) > 2 else "1.1.1.1"
+# `collector.py [interval] [ping-host]` streams the dashboard sample;
+# `collector.py procs [interval]` streams every process, for the window.
+MODE = "procs" if len(sys.argv) > 1 and sys.argv[1] == "procs" else "dashboard"
+ARGS = sys.argv[2:] if MODE == "procs" else sys.argv[1:]
+
+
+def _interval(v):
+    try:
+        return max(0.25, min(60.0, float(v)))
+    except ValueError:
+        return 5.0
+
+
+INTERVAL = _interval(ARGS[0]) if ARGS else 5.0
+PING_HOST = (ARGS[1] if len(ARGS) > 1 else "1.1.1.1") if MODE == "dashboard" else ""
 if PING_HOST in ("", "off", "none"):
     PING_HOST = ""
 # A host name or address only: it ends up as an argv entry, never in a shell,
@@ -481,6 +494,80 @@ class Procs:
         return {"count": len(cur), "threads": threads, "top": top, "topMem": top_mem}
 
 
+class AllProcs:
+    """Every process, with what the window's table shows and needs to act
+    on it: owner, whether it is this user's (only those may be signalled),
+    threads, state and command line."""
+
+    def __init__(self):
+        self.prev = {}
+        self.prev_t = None
+        self.names = {}
+        self.me = os.getuid()
+
+    def user(self, uid):
+        if uid not in self.names:
+            try:
+                import pwd
+                self.names[uid] = pwd.getpwuid(uid).pw_name
+            except (KeyError, ImportError):
+                self.names[uid] = str(uid)
+        return self.names[uid]
+
+    def sample(self, mem_total):
+        now = time.monotonic()
+        dt = (now - self.prev_t) if self.prev_t else None
+        cur, out = {}, []
+        try:
+            pids = [p for p in os.listdir("/proc") if p.isdigit()]
+        except OSError:
+            pids = []
+        for pid in pids:
+            stat = read(f"/proc/{pid}/stat")
+            if not stat:
+                continue
+            rp = stat.rfind(")")
+            name = stat[stat.find("(") + 1: rp]
+            f = stat[rp + 2:].split()
+            try:
+                ticks = int(f[11]) + int(f[12])
+                nthreads = int(f[17])
+                rss = int(f[21]) * PAGE
+                uid = os.stat(f"/proc/{pid}").st_uid
+            except (IndexError, ValueError, OSError):
+                continue
+            cur[pid] = ticks
+            cpu = 0.0
+            if dt and pid in self.prev:
+                cpu = max(0.0, (ticks - self.prev[pid]) / CLK_TCK / dt * 100 / NCPU)
+            cmd = read(f"/proc/{pid}/cmdline").replace("\0", " ").strip()
+            out.append({"pid": int(pid), "name": clip(name, 40), "user": clip(self.user(uid), 24),
+                        "mine": uid == self.me, "cpu": round(cpu, 2), "mem": rss,
+                        "memPct": round(rss / mem_total * 100, 2) if mem_total else 0,
+                        "threads": nthreads, "state": f[0],
+                        # Kernel threads have no command line.
+                        "cmd": clip(cmd or f"[{name}]", 200)})
+        self.prev, self.prev_t = cur, now
+        return out
+
+
+def procs_main():
+    procs = AllProcs()
+    procs.sample(1)
+    time.sleep(min(INTERVAL, 0.5))
+    while True:
+        now = time.monotonic()
+        mem_total = memory()["total"]
+        rows = procs.sample(mem_total)
+        line = {"t": time.time(), "procs": rows}
+        try:
+            sys.stdout.write(json.dumps(line, separators=(",", ":")) + "\n")
+            sys.stdout.flush()
+        except BrokenPipeError:
+            return
+        time.sleep(max(0.05, INTERVAL - (time.monotonic() - now)))
+
+
 # ------------------------------------------------------------------ services
 
 def systemctl_units(user, state):
@@ -734,6 +821,6 @@ def main():
 
 if __name__ == "__main__":
     try:
-        main()
+        procs_main() if MODE == "procs" else main()
     except KeyboardInterrupt:
         pass

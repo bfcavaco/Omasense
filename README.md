@@ -94,6 +94,22 @@ and re-read live when edited by hand:
 | `updates` | check GitHub for a newer version every 6 hours and offer it on the overview card |
 | `hidden` | cards to leave out: `cpu`, `gpu`, `memory`, `network`, `storage`, `sensors`, `processes`, `services` |
 
+## Window
+
+The window button on the overview card (left of the position button) opens
+Omasense as an ordinary window: every card in its own tab, plus a process
+table. The table lists every process, sorts by any column (click the header,
+again to reverse), and searches name, command, user or PID (`/` or Ctrl+F).
+Your own processes can be terminated (SIGTERM) or force quit (SIGKILL), each
+after a confirmation; other users' and system processes are shown only.
+Delete terminates the selected process and Shift+Delete forces it. Ctrl+Tab
+and Ctrl+1–8 switch tabs.
+
+```bash
+omarchy-shell bfcavaco.omasense toggleWindow
+omarchy-shell bfcavaco.omasense openTab processes
+```
+
 ## Updates
 
 When a newer version is on GitHub, an update button (circular arrows, in the

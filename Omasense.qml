@@ -54,9 +54,14 @@ Item {
   // setting; after that only show/hide/toggle (IPC or the panel) change it.
   property bool shown: false
   property bool startDecided: false
-  // The collector runs only while the panels are up.
-  onShownChanged: {
-    if (shown) {
+  // The window (all cards in tabs, process table). Opened from the
+  // overview card or IPC; closing it the usual way sets this back.
+  property bool windowOpen: false
+  property string windowTab: "cpu"
+  // The collector runs only while the panels or the window are up.
+  readonly property bool sampling: shown || windowOpen
+  onSamplingChanged: {
+    if (sampling) {
       collector.running = true
     } else {
       restart.stop()
@@ -89,12 +94,18 @@ Item {
     if (persist !== false) settingsFile.setText(JSON.stringify(next, null, 2) + "\n")
   }
 
-  // omarchy-shell bfcavaco.omasense show | hide | toggle | checkUpdate | update | updateStatus
+  // omarchy-shell bfcavaco.omasense show | hide | toggle | openWindow | closeWindow | toggleWindow
+  //   | openTab <tab> | checkUpdate | update | updateStatus
   ShellIpc {
     target: "bfcavaco.omasense"
     function show() { root.shown = true }
     function hide() { root.shown = false }
     function toggle() { root.shown = !root.shown }
+    function openWindow() { root.windowOpen = true }
+    function closeWindow() { root.windowOpen = false }
+    function toggleWindow() { root.windowOpen = !root.windowOpen }
+    // cpu, gpu, memory, network, storage, sensors, processes or services
+    function openTab(tab: string) { root.windowTab = tab; root.windowOpen = true }
     function checkUpdate() { root.checkForUpdate() }
     function update() { root.applyUpdate() }
     // "available 2", "idle 0", ...
@@ -300,7 +311,7 @@ Item {
     // Keep sampling: a collector that dies is started again after a pause;
     // one stopped for a new cadence starts again straight away.
     onExited: (code, status) => {
-      if (!root.shown) return
+      if (!root.sampling) return
       restart.interval = root.quickRestart ? 30 : 2000
       root.quickRestart = false
       restart.restart()
@@ -311,7 +322,7 @@ Item {
 
   Timer {
     id: restart
-    onTriggered: collector.running = root.shown
+    onTriggered: collector.running = root.sampling
   }
 
   // A new cadence or ping host means a new collector.
@@ -335,6 +346,16 @@ Item {
     repeat: true
     triggeredOnStart: true
     onTriggered: Hyprland.refreshMonitors()
+  }
+
+  // ------------------------------------------------------------------ window
+
+  LazyLoader {
+    active: root.windowOpen
+    SystemWindow {
+      omasense: root
+      visible: true
+    }
   }
 
   // ------------------------------------------------------------------ panels
