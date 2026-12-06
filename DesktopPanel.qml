@@ -107,6 +107,8 @@ PanelWindow {
   // always moving towards the latest sample and never sit still waiting.
   readonly property bool animate: omasense ? omasense.animate : true
   property bool settingsOpen: false
+  // The cards list in the settings, folded by default.
+  property bool cardsOpen: false
   function cardOn(key) { return omasense ? omasense.cardShown(key) : true }
   // Every card but the overview, which holds these settings.
   readonly property var cardKeys: ["cpu", "gpu", "memory", "network", "storage", "sensors", "processes", "services"]
@@ -535,19 +537,50 @@ PanelWindow {
           Column {
             width: parent.width
             spacing: 6
-            PlainText {
+            // Folded by default: the line opens the list, its chevron
+            // turning to point down.
+            Item {
               width: parent.width
-              text: strings.t("set.cards")
-              color: panel.pal.text
-              font.pixelSize: Style.font.caption + 2
+              height: cardsLabel.implicitHeight
+              PlainText {
+                id: cardsLabel
+                text: strings.t("set.cards")
+                color: panel.pal.text
+                font.pixelSize: Style.font.caption + 2
+              }
+              PlainText {
+                anchors.right: parent.right
+                anchors.rightMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
+                text: "\u{F0142}"
+                color: cardsMouse.containsMouse ? panel.pal.text : panel.pal.muted
+                font.pixelSize: Style.font.body + 2
+                elide: Text.ElideNone
+                rotation: panel.cardsOpen ? 90 : 0
+                Behavior on rotation { NumberAnimation { duration: panel.dur(200); easing.type: Easing.OutCubic } }
+              }
+              MouseArea {
+                id: cardsMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: panel.cardsOpen = !panel.cardsOpen
+              }
             }
             // One card per line with its switch on the right, in a rounded
-            // frame; three lines show, the rest scroll.
+            // frame; three lines show, the rest scroll. It slides open
+            // (fold 0) and shut (fold 1); shut, it is the column's spacing
+            // short of nothing, so the next row closes up exactly.
             Rectangle {
               id: cardList
               width: parent.width
               readonly property int rowH: 26
-              height: Math.min(3, panel.cardKeys.length) * rowH + 8
+              readonly property real full: Math.min(3, panel.cardKeys.length) * rowH + 8
+              property real fold: panel.cardsOpen ? 0 : 1
+              Behavior on fold { NumberAnimation { duration: panel.dur(220); easing.type: Easing.OutCubic } }
+              height: (full + 6) * (1 - fold) - 6
+              opacity: Math.max(0, 1 - fold * 1.6)
+              visible: fold < 1
               radius: 10
               color: Qt.rgba(1, 1, 1, 0.03)
               border.width: 1
@@ -570,10 +603,25 @@ PanelWindow {
                   Repeater {
                     model: panel.cardKeys
                     Item {
+                      id: cardRow
                       required property string modelData
+                      // The card itself, for its icon and colour.
+                      readonly property var card: ({ cpu: cpuCard, gpu: gpuCard, memory: memCard, network: netCard,
+                        storage: diskCard, sensors: sensorCard, processes: procCard, services: svcCard })[modelData]
                       width: cardRows.width
                       height: cardList.rowH
+                      PlainText {
+                        id: cardIcon
+                        width: 22
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: cardRow.card ? cardRow.card.icon : ""
+                        color: cardRow.card ? cardRow.card.accent : panel.pal.muted
+                        font.pixelSize: Style.font.body + 1
+                        elide: Text.ElideNone
+                      }
                       SettingRow {
+                        x: cardIcon.width
+                        width: parent.width - cardIcon.width
                         anchors.verticalCenter: parent.verticalCenter
                         label: strings.t(modelData)
                         Toggle {
@@ -610,13 +658,68 @@ PanelWindow {
               color: panel.pal.text
               font.pixelSize: Style.font.caption + 2
             }
+            // In the order the monitors stand, left to right (then top to
+            // bottom), not the order the outputs were connected. With the
+            // cards list folded they show as tiles, one per monitor across
+            // the width; with it open, as chips.
+            Row {
+              id: screenTiles
+              visible: !panel.cardsOpen
+              width: parent.width
+              spacing: 6
+              readonly property var screens: Quickshell.screens.slice().sort(function(a, b) { return a.x - b.x || a.y - b.y })
+              Repeater {
+                model: screenTiles.screens
+                Rectangle {
+                  id: tile
+                  required property var modelData
+                  readonly property bool on: panel.omasense ? panel.omasense.showOn(modelData.name) : true
+                  readonly property bool here: modelData.name === panel.screenName
+                  readonly property color accent: panel.pal.accent || "white"
+                  width: (screenTiles.width - (screenTiles.screens.length - 1) * screenTiles.spacing) / Math.max(1, screenTiles.screens.length)
+                  height: 46
+                  radius: 10
+                  color: on ? Qt.alpha(accent, tileMouse.containsMouse ? 0.42 : 0.24)
+                     : Qt.rgba(1, 1, 1, tileMouse.containsMouse ? 0.10 : 0.04)
+                  border.width: 1
+                  border.color: on ? Qt.alpha(accent, 0.4) : Qt.rgba(1, 1, 1, 0.08)
+                  Behavior on color { ColorAnimation { duration: panel.dur(150); easing.type: Easing.OutCubic } }
+                  Column {
+                    anchors.centerIn: parent
+                    spacing: 0
+                    PlainText {
+                      anchors.horizontalCenter: parent.horizontalCenter
+                      text: tile.modelData.name
+                      color: tile.on ? tile.accent : panel.pal.text
+                      font.pixelSize: Style.font.caption + 2
+                      font.bold: tile.on
+                      elide: Text.ElideNone
+                    }
+                    PlainText {
+                      anchors.horizontalCenter: parent.horizontalCenter
+                      visible: tile.here
+                      text: strings.t("set.thisTile")
+                      color: panel.pal.muted
+                      font.pixelSize: Style.font.caption
+                      elide: Text.ElideNone
+                    }
+                  }
+                  MouseArea {
+                    id: tileMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: panel.omasense.toggleScreen(tile.modelData.name)
+                  }
+                }
+              }
+            }
             Flow {
+              visible: panel.cardsOpen
               width: parent.width
               spacing: 4
               Repeater {
-                // In the order the monitors stand, left to right (then top
-                // to bottom), not the order the outputs were connected.
-                model: Quickshell.screens.slice().sort(function(a, b) { return a.x - b.x || a.y - b.y })
+                model: screenTiles.screens
                 Chip {
                   required property var modelData
                   pal: panel.pal

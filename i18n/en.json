@@ -100,5 +100,6 @@
   "set.screens": "Monitors",
   "set.thisScreen": "%1 (this one)",
   "read": "Read",
-  "write": "Write"
+  "write": "Write",
+  "set.thisTile": "this one"
 }

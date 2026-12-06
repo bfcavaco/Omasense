@@ -100,5 +100,6 @@
   "set.screens": "Monitores",
   "set.thisScreen": "%1 (este)",
   "read": "Leitura",
-  "write": "Escrita"
+  "write": "Escrita",
+  "set.thisTile": "este"
 }
