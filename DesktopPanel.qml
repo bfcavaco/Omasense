@@ -897,7 +897,7 @@ PanelWindow {
           for (var j = i; j < procModel.count; j++) {
             if (procModel.get(j).pid === p.pid) { at = j; break }
           }
-          var row = { pid: p.pid, name: String(p.name), cpu: Number(p.cpu) || 0, mem: Number(p.mem) || 0 }
+          var row = { pid: p.pid, name: String(p.name), cpu: Number(p.cpu) || 0, mem: Number(p.mem) || 0, memPct: Number(p.memPct) || 0 }
           if (at === -1) procModel.insert(i, row)
           else {
             if (at !== i) procModel.move(at, i, 1)
@@ -949,6 +949,7 @@ PanelWindow {
           required property string name
           required property real cpu
           required property real mem
+          required property real memPct
           property real cpuShown: cpu
           Behavior on cpuShown { Glide { span: panel.glideMs } }
           width: procList.width
@@ -957,7 +958,7 @@ PanelWindow {
           PlainText {
             id: procName
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width * 0.38
+            width: parent.width * 0.33
             text: procRow.name
             color: panel.pal.text
             font.pixelSize: Style.font.caption + 2
@@ -979,9 +980,9 @@ PanelWindow {
           PlainText {
             id: cpuText
             anchors.right: memText.left
-            anchors.rightMargin: 10
+            anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            width: 58
+            width: 54
             horizontalAlignment: Text.AlignRight
             elide: Text.ElideNone
             // Small shares of a 12-core machine need the second decimal.
@@ -992,11 +993,24 @@ PanelWindow {
           }
           PlainText {
             id: memText
-            anchors.right: parent.right
+            anchors.right: memPctText.left
+            anchors.rightMargin: 8
             anchors.verticalCenter: parent.verticalCenter
-            width: 74
+            width: 64
             horizontalAlignment: Text.AlignRight
             text: Fmt.bytes(procRow.mem)
+            color: panel.pal.muted
+            font.pixelSize: Style.font.caption + 2
+          }
+          // Share of the machine's RAM.
+          PlainText {
+            id: memPctText
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: 44
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideNone
+            text: procRow.memPct.toFixed(procRow.memPct < 1 ? 2 : 1) + "%"
             color: panel.pal.muted
             font.pixelSize: Style.font.caption + 2
           }
