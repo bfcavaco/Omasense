@@ -409,6 +409,7 @@ Item {
             readonly property bool paused: rowItem.modelData.state === "T"
             enabled: paused || !table.protectedFromPause(rowItem.modelData)
             glyph: paused ? "\u{F040A}" : "\u{F03E4}"
+            nudgeX: paused ? 0 : -1
             tint: table.pal.yellow || "yellow"
             tip: strings.t(paused ? "proc.resume" : "proc.pause")
             onClicked: { table.selectedPid = rowItem.modelData.pid; table.togglePause() }
@@ -560,6 +561,9 @@ Item {
     property string glyph: ""
     property color tint: "white"
     property string tip: ""
+    // Pixels to move the icon by, where the font's measured ink and what it
+    // draws differ (the pause bars land a pixel to the right).
+    property int nudgeX: 0
     signal clicked()
     // An even size, so the even-sized icons can sit exactly in the middle.
     width: 2 * Math.round((table.rowH - 6) / 2); height: width; radius: width / 2
@@ -572,7 +576,7 @@ Item {
     TextMetrics { id: raInk; font: raLabel.font; text: ra.glyph }
     PlainText {
       id: raLabel
-      x: Math.round(ra.width / 2 - (raInk.tightBoundingRect.x + raInk.tightBoundingRect.width / 2))
+      x: Math.round(ra.width / 2 - (raInk.tightBoundingRect.x + raInk.tightBoundingRect.width / 2)) + ra.nudgeX
       y: Math.round(ra.height / 2 - (baselineOffset + raInk.tightBoundingRect.y + raInk.tightBoundingRect.height / 2))
       // Placed exactly where measured: native rendering snaps glyphs to
       // the pixel grid, which leaves them a pixel off centre.
