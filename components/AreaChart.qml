@@ -18,6 +18,10 @@ Item {
   property real headroom: 1.1
   property real scaleUnit: 1
   property bool fineScale: false
+  // Above 0, a logarithmic scale from this value up to the max: for rates
+  // that span kilobytes to gigabytes, so a small one beside a big burst
+  // still shows. 0 keeps the scale linear.
+  property real logFloor: 0
   property int revision: 0
   property int slideMs: 600
   property int glideMs: 1000
@@ -46,6 +50,14 @@ Item {
 
   clip: true
 
+  function frac(v) {
+    if (logFloor > 0) {
+      if (!(v > logFloor)) return 0
+      return Math.log(v / logFloor) / Math.log(Math.max(logFloor * 1.0001, shownMax) / logFloor)
+    }
+    return v / Math.max(1e-9, shownMax)
+  }
+
   function linePoints(values) {
     var pts = []
     var n = values.length
@@ -54,7 +66,7 @@ Item {
     var h = height - top - 1
     for (var i = 0; i < n; i++) {
       var x = width + step - (n - 1 - i) * step
-      var y = top + h - Math.max(0, Math.min(1, values[i] / Math.max(1e-9, shownMax))) * h
+      var y = top + h - Math.max(0, Math.min(1, frac(values[i]))) * h
       pts.push(Qt.point(x, y))
     }
     return Fmt.smooth(pts, 4)

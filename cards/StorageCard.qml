@@ -67,6 +67,9 @@ Card {
       { values: panel.h.write || [], color: panel.pal.orange }
     ]
     floorMax: 1048576
+    // Disk rates run from a few KB/s to GB/s: on a linear scale a read
+    // burst flattens every write to the floor.
+    logFloor: 4096
     fillTop: 0.22
     capacity: panel.omasense ? panel.omasense.capacity - 1 : 60
     revision: panel.omasense ? panel.omasense.revision : 0
