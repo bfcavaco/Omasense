@@ -118,8 +118,25 @@ def cpu_freqs():
 
 # ------------------------------------------------------------------------ gpu
 
+def asahi_gpu_cores():
+    """Active GPU cores on Apple Silicon. The Asahi driver logs them once, at
+    probe ("Active cores: 38"), and publishes them nowhere else, so read the
+    kernel log of this boot; None when it cannot be read."""
+    for cmd in (["journalctl", "-k", "-b", "-o", "cat", "--no-pager", "--grep", "Active cores"],
+                ["dmesg"]):
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        m = re.findall(r"Active cores:\s*(\d+)", out)
+        if m:
+            return int(m[-1])
+    return None
+
+
 class Gpu:
     def __init__(self):
+        self.cores = None
         self.kind = None
         self.path = None
         self.prev_busy = None
@@ -136,6 +153,7 @@ class Gpu:
                 m = re.search(r"\((M\d[^,)]*)", model)
                 if m:
                     self.name = f"Apple {m.group(1)} GPU"
+                self.cores = asahi_gpu_cores()
                 break
             if os.path.exists(f"{dev}/gpu_busy_percent"):
                 self.kind, self.path = "amd", dev
@@ -191,6 +209,7 @@ class Gpu:
                 "memUsed": mem.get("user_resident", 0) + mem.get("kernel_resident", 0),
                 "memTotal": mem.get("client_limit") or mem.get("limit") or 0,
                 "pstate": stats.get("pstate"),
+                "cores": self.cores,
             }
         if self.kind == "amd":
             hw = self.hwmon()

@@ -366,7 +366,9 @@ PanelWindow {
       icon: "\u{F08AE}"
       title: strings.t("gpu")
       accent: panel.pal.magenta
-      headline: panel.s && panel.s.gpu ? panel.s.gpu.name : ""
+      headline: panel.s && panel.s.gpu
+        ? panel.s.gpu.name + (panel.s.gpu.cores ? " · " + strings.t("cores").arg(panel.s.gpu.cores) : "")
+        : ""
 
       readonly property var g: panel.s && panel.s.gpu ? panel.s.gpu : null
 
