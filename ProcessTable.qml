@@ -216,7 +216,9 @@ Item {
     { key: "pid", w: 72 }, { key: "user", w: 110 }, { key: "cpu", w: 72 },
     { key: "mem", w: 84 }, { key: "memPct", w: 64 }, { key: "threads", w: 72 }, { key: "state", w: 76 }
   ]
-  readonly property int fixedW: 72 + 110 + 72 + 84 + 64 + 72 + 76
+  // The row's own buttons (pause or resume, terminate) on the left.
+  readonly property int actionsW: Math.round(rowH * 2.1)
+  readonly property int fixedW: actionsW + 72 + 110 + 72 + 84 + 64 + 72 + 76
 
   Row {
     id: toolbar
@@ -318,6 +320,7 @@ Item {
 
       Row {
         anchors.fill: parent
+        Item { width: table.actionsW; height: 1 }
         HeaderCell { width: head.width - table.fixedW; key: "name"; label: strings.t("col.name"); alignRight: false }
         Repeater {
           model: table.cols
@@ -363,6 +366,7 @@ Item {
 
         Row {
           anchors.fill: parent
+          Item { width: table.actionsW; height: 1 }
           Cell { width: rowItem.width - table.fixedW; text: rowItem.modelData.name; color: rowItem.fg; alignRight: false; bold: rowItem.sel }
           Cell { width: 72; text: String(rowItem.modelData.pid); color: table.pal.muted || "gray" }
           Cell { width: 110; text: rowItem.modelData.user; color: rowItem.fg; alignRight: false; leftPad: 14 }
@@ -392,6 +396,29 @@ Item {
           acceptedButtons: Qt.LeftButton
           onClicked: { table.selectedPid = rowItem.modelData.pid; table.confirm = null; table.forceActiveFocus() }
           onDoubleClicked: { table.selectedPid = rowItem.modelData.pid; table.ask("TERM") }
+        }
+
+        // Pause or resume, and terminate, for the user's own processes;
+        // both select the row and ask for confirmation first.
+        Row {
+          visible: rowItem.modelData.mine
+          x: 2
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 4
+          RoundAction {
+            readonly property bool paused: rowItem.modelData.state === "T"
+            enabled: paused || !table.protectedFromPause(rowItem.modelData)
+            glyph: paused ? "\u{F040A}" : "\u{F03E4}"
+            tint: table.pal.warn || "orange"
+            tip: strings.t(paused ? "proc.resume" : "proc.pause")
+            onClicked: { table.selectedPid = rowItem.modelData.pid; table.togglePause() }
+          }
+          RoundAction {
+            glyph: "\u{F0156}"
+            tint: table.pal.bad || "red"
+            tip: strings.t("proc.terminate")
+            onClicked: { table.selectedPid = rowItem.modelData.pid; table.ask("TERM") }
+          }
         }
       }
 
@@ -524,6 +551,38 @@ Item {
     rightPadding: alignRight ? 4 : 8
     font.pixelSize: table.fontPx
     font.bold: bold
+  }
+
+  // A small round button with an icon, coloured on hover.
+  component RoundAction: Rectangle {
+    id: ra
+    property string glyph: ""
+    property color tint: "white"
+    property string tip: ""
+    signal clicked()
+    width: table.rowH - 6; height: width; radius: width / 2
+    opacity: enabled ? 1 : 0.35
+    color: raMouse.containsMouse && enabled ? Qt.alpha(tint, 0.22) : Qt.rgba(1, 1, 1, 0.06)
+    border.width: 1
+    border.color: raMouse.containsMouse && enabled ? Qt.alpha(tint, 0.6) : Qt.rgba(1, 1, 1, 0.08)
+    TextMetrics { id: raInk; font.family: Style.fontFamily; font.pixelSize: table.fontPx - 1; text: ra.glyph }
+    PlainText {
+      // Centre the glyph's ink, not its text box.
+      x: ra.width / 2 - (raInk.tightBoundingRect.x + raInk.tightBoundingRect.width / 2)
+      y: ra.height / 2 - (baselineOffset + raInk.tightBoundingRect.y + raInk.tightBoundingRect.height / 2)
+      text: ra.glyph
+      color: raMouse.containsMouse && ra.enabled ? ra.tint : (table.pal.muted || "gray")
+      font.pixelSize: table.fontPx - 1
+      elide: Text.ElideNone
+    }
+    MouseArea {
+      id: raMouse
+      anchors.fill: parent
+      hoverEnabled: true
+      enabled: ra.enabled
+      cursorShape: Qt.PointingHandCursor
+      onClicked: ra.clicked()
+    }
   }
 
   component HeaderCell: Item {
