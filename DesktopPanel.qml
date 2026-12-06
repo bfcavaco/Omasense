@@ -531,17 +531,26 @@ PanelWindow {
               color: panel.pal.text
               font.pixelSize: Style.font.caption + 2
             }
-            // One card per line with its switch on the right; three lines
-            // show, the rest scroll.
-            Item {
+            // One card per line with its switch on the right, in a rounded
+            // frame; three lines show, the rest scroll.
+            Rectangle {
               id: cardList
               width: parent.width
               readonly property int rowH: 26
-              height: Math.min(3, panel.cardKeys.length) * rowH
+              height: Math.min(3, panel.cardKeys.length) * rowH + 8
+              radius: 10
+              color: Qt.rgba(1, 1, 1, 0.03)
+              border.width: 1
+              border.color: Qt.rgba(1, 1, 1, 0.10)
               clip: true
               Flickable {
                 id: cardFlick
                 anchors.fill: parent
+                anchors.topMargin: 4
+                anchors.bottomMargin: 4
+                anchors.leftMargin: 10
+                anchors.rightMargin: 4
+                clip: true
                 contentWidth: width
                 contentHeight: cardRows.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
@@ -571,10 +580,11 @@ PanelWindow {
               Rectangle {
                 visible: cardFlick.contentHeight > cardFlick.height
                 anchors.right: parent.right
+                anchors.rightMargin: 4
                 width: 3
                 radius: 1.5
                 color: Qt.rgba(1, 1, 1, 0.18)
-                y: cardFlick.visibleArea.yPosition * cardFlick.height
+                y: cardFlick.y + cardFlick.visibleArea.yPosition * cardFlick.height
                 height: Math.max(16, cardFlick.visibleArea.heightRatio * cardFlick.height)
               }
             }
