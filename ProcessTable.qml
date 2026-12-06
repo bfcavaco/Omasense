@@ -414,7 +414,7 @@ Item {
             onClicked: { table.selectedPid = rowItem.modelData.pid; table.togglePause() }
           }
           RoundAction {
-            glyph: "\u{F0156}"
+            glyph: "\u{F01B4}"
             tint: table.pal.red || "red"
             tip: strings.t("proc.terminate")
             onClicked: { table.selectedPid = rowItem.modelData.pid; table.ask("TERM") }
@@ -463,7 +463,7 @@ Item {
         pal: table.pal
         enabled: !!(table.selected && table.selected.mine)
         opacity: enabled ? 1 : 0.4
-        text: "\u{F0156} " + strings.t("proc.terminate")
+        text: "\u{F01B4} " + strings.t("proc.terminate")
         onClicked: table.ask("TERM")
       }
       Chip {
