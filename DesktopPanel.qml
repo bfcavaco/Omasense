@@ -258,9 +258,19 @@ PanelWindow {
       order: 0
       ready: panel.ready
 
+      // Host, system and uptime. With the settings open they slide up out
+      // of the way, and the version and buttons take the top of the card.
+      // At fold 1 the block is the card's row spacing short of nothing, so
+      // the next row lands exactly on the top edge.
       Item {
+        id: hostBlock
         width: parent.width
-        height: hostCol.implicitHeight + hostCol.y
+        readonly property real full: hostCol.implicitHeight + hostCol.y
+        property real fold: panel.settingsOpen ? 1 : 0
+        Behavior on fold { NumberAnimation { duration: panel.dur(240); easing.type: Easing.OutCubic } }
+        height: (full + 8) * (1 - fold) - 8
+        opacity: Math.max(0, 1 - fold * 1.8)
+        visible: opacity > 0 || fold < 1
 
         Column {
           id: hostCol
