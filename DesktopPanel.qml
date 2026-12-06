@@ -888,28 +888,44 @@ PanelWindow {
           Item {
             width: parent.width
             height: fanLabel.implicitHeight
-            // The blades turn with the fan: a turn a second per 1000 RPM,
-            // following the gliding reading so speed changes ease in.
-            PlainText {
-              id: fanIcon
-              anchors.verticalCenter: parent.verticalCenter
-              width: height
-              height: fanLabel.implicitHeight
-              horizontalAlignment: Text.AlignHCenter
-              verticalAlignment: Text.AlignVCenter
-              text: "\u{F0210}"
-              color: panel.pal.text
+            // The glyph's ink is not centred in its text box, so the turn
+            // pivots on the middle of the ink, measured from the font.
+            TextMetrics {
+              id: fanInk
+              font.family: Style.fontFamily
               font.pixelSize: Style.font.caption + 2
-              elide: Text.ElideNone
-              transformOrigin: Item.Center
-              FrameAnimation {
-                running: fanRow.rpmShown > 0 && fanIcon.visible
-                onTriggered: fanIcon.rotation = (fanIcon.rotation + 360 * fanRow.rpmShown / 1000 * frameTime) % 360
+              text: "\u{F0210}"
+            }
+            Item {
+              id: fanSlot
+              anchors.verticalCenter: parent.verticalCenter
+              width: Math.ceil(fanInk.tightBoundingRect.width) + 2
+              height: fanLabel.implicitHeight
+              PlainText {
+                id: fanIcon
+                // Place the ink's centre on the slot's centre.
+                x: fanSlot.width / 2 - (fanInk.tightBoundingRect.x + fanInk.tightBoundingRect.width / 2)
+                y: fanSlot.height / 2 - (baselineOffset + fanInk.tightBoundingRect.y + fanInk.tightBoundingRect.height / 2)
+                text: "\u{F0210}"
+                color: panel.pal.text
+                font.pixelSize: Style.font.caption + 2
+                elide: Text.ElideNone
+                transform: Rotation {
+                  id: fanTurn
+                  origin.x: fanInk.tightBoundingRect.x + fanInk.tightBoundingRect.width / 2
+                  origin.y: fanIcon.baselineOffset + fanInk.tightBoundingRect.y + fanInk.tightBoundingRect.height / 2
+                }
+                // A turn a second per 1000 RPM, following the gliding reading
+                // so speed changes ease in.
+                FrameAnimation {
+                  running: fanRow.rpmShown > 0 && fanIcon.visible
+                  onTriggered: fanTurn.angle = (fanTurn.angle + 360 * fanRow.rpmShown / 1000 * frameTime) % 360
+                }
               }
             }
             PlainText {
               id: fanLabel
-              anchors.left: fanIcon.right
+              anchors.left: fanSlot.right
               anchors.leftMargin: 4
               text: fanRow.label
               color: panel.pal.text
