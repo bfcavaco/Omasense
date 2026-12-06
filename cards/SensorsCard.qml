@@ -38,6 +38,19 @@ Card {
   // Persistent models so rows live across samples and their values can
   // glide; temperatures are keyed by sensor and slide when they reorder.
   ListModel { id: fanModel }
+
+  // Fan speed as a colour, blended smoothly from green through yellow and
+  // orange to red as the fan nears its top speed.
+  function fanColor(rpm, max) {
+    var f = Math.max(0, Math.min(1, max > 0 ? rpm / max : rpm / 5000))
+    var stops = [panel.pal.green, panel.pal.yellow, panel.pal.orange, panel.pal.red]
+    var seg = f * (stops.length - 1)
+    var i = Math.min(stops.length - 2, Math.floor(seg))
+    var t = seg - i
+    // Theme colours can come as strings; lighter(…, 1) gives a colour.
+    var a = Qt.lighter(stops[i], 1), b = Qt.lighter(stops[i + 1], 1)
+    return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1)
+  }
   ListModel { id: tempModel }
 
   function syncSensors() {
@@ -111,7 +124,7 @@ Card {
             x: fanSlot.width / 2 - (fanInk.tightBoundingRect.x + fanInk.tightBoundingRect.width / 2)
             y: fanSlot.height / 2 - (baselineOffset + fanInk.tightBoundingRect.y + fanInk.tightBoundingRect.height / 2)
             text: "\u{F0210}"
-            color: panel.pal.text
+            color: sensorCard.fanColor(fanRow.rpmShown, fanRow.max)
             font.pixelSize: Style.font.caption + 2
             elide: Text.ElideNone
             transform: Rotation {

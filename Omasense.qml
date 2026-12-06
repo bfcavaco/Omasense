@@ -164,21 +164,21 @@ Item {
 
   Process {
     id: updater
-    // Reloading the plugins keeps the QML already loaded, so the new
-    // version only runs after a shell restart. The restart is started in
-    // its own session, so it outlives this shell; it runs only when the
-    // update went through.
-    command: ["sh", "-c", "omarchy-plugin-update \"$1\" --yes && setsid -f omarchy-restart-shell >/dev/null 2>&1",
-              "omasense-update", root.pluginId]
+    command: ["omarchy-plugin-update", root.pluginId, "--yes"]
     stderr: StdioCollector {
       onStreamFinished: if (text.length) console.warn("omasense update:", text.slice(0, 2000))
     }
-    // Success restarts the shell; still here with an error means it did
-    // not go through (local changes, network, validation).
+    // Reloading the plugins keeps the QML already loaded (the shell's
+    // cache clear is not there in QML), so the new version would only run
+    // after a restart, which blanks the screen. A soft reload of the shell
+    // reads every file again and keeps its windows, wallpaper included.
+    // An error means it did not go through (local changes, network,
+    // validation).
     onExited: (code, status) => {
       if (code === 0) {
         root.updateState = "idle"
         root.updateCount = 0
+        Quickshell.reload(false)
       } else {
         root.updateState = "failed"
       }
