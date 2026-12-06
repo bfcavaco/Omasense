@@ -425,7 +425,12 @@ PanelWindow {
         Stat {
           width: parent.cell
           label: strings.t("gpuMemory")
-          value: gpuStats.g && gpuStats.g.memTotal ? Fmt.bytes(gpuStats.g.memUsed) : "—"
+          // Unified memory on Apple silicon: share of the machine's RAM.
+          readonly property real ramTotal: panel.s && panel.s.mem ? panel.s.mem.total : 0
+          value: gpuStats.g && gpuStats.g.memTotal
+            ? Fmt.bytes(gpuStats.g.memUsed)
+              + (ramTotal > 0 ? " · " + Math.round(gpuStats.g.memUsed / ramTotal * 100) + "%" : "")
+            : "—"
           labelColor: panel.pal.muted; valueColor: panel.pal.text
         }
       }
