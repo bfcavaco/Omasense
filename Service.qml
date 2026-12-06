@@ -17,7 +17,10 @@ Item {
   property var manifest: null
   // Shown on the overview card; from the manifest the shell hands over,
   // else read from the plugin's own manifest.json.
-  readonly property string version: manifest && manifest.version ? String(manifest.version) : fileVersion
+  // The version of the code running, from this folder's own manifest: an
+  // update runs from a release folder while the shell's manifest is still
+  // the installed one.
+  readonly property string version: fileVersion || (manifest && manifest.version ? String(manifest.version) : "")
   property string fileVersion: ""
   FileView {
     path: root.pluginDir + "/manifest.json"
@@ -134,17 +137,49 @@ Item {
   property string updateState: "idle"
   property int updateCount: 0
 
-  readonly property string updateCheckScript: [
-    "dir=$1",
+  // The installed plugin's git checkout, and where releases are kept. Set
+  // by Omasense.qml; an older entry point leaves them to these defaults.
+  property var host: null
+  readonly property string repoDir: host && host.pluginDir ? host.pluginDir : pluginDir
+  readonly property string dataDir: host && host.dataDir ? host.dataDir
+    : (Quickshell.env("XDG_DATA_HOME") || home + "/.local/share") + "/omasense"
+  // Updates never touch the plugin folder: the shell reloads every plugin
+  // when a file there changes, and the wallpaper and bar go blank while
+  // they do. A new version is taken from the checkout's own git objects
+  // into releases/<commit> under dataDir instead, and Omasense.qml loads
+  // it in place. The running version is releases' "current" when that is
+  // ahead of the checkout, else the checkout itself.
+  readonly property string updateCommon: [
+    "dir=$1; data=$2",
     "[ -d \"$dir/.git\" ] || exit 3",
     "export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND='ssh -oBatchMode=yes'",
+    "base=$(git -C \"$dir\" rev-parse HEAD) || exit 2",
+    "cur=$(cat \"$data/current\" 2>/dev/null || true)",
+    "if [ -n \"$cur\" ] && [ -f \"$data/releases/$cur/Service.qml\" ] && git -C \"$dir\" merge-base --is-ancestor HEAD \"$cur\" 2>/dev/null; then base=$cur; fi",
     "timeout 60 git -C \"$dir\" fetch --quiet origin HEAD || exit 2",
-    "head=$(git -C \"$dir\" rev-parse HEAD) || exit 2",
-    "new=$(git -C \"$dir\" rev-parse FETCH_HEAD) || exit 2",
-    "[ \"$head\" = \"$new\" ] && { echo 0; exit 0; }",
+    "new=$(git -C \"$dir\" rev-parse FETCH_HEAD) || exit 2"
+  ].join("\n")
+  readonly property string updateCheckScript: [
+    updateCommon,
+    "[ \"$base\" = \"$new\" ] && { echo 0; exit 0; }",
     // A local checkout ahead of GitHub (unpushed work) is not an update.
-    "git -C \"$dir\" merge-base --is-ancestor HEAD FETCH_HEAD || { echo 0; exit 0; }",
-    "git -C \"$dir\" rev-list --count HEAD..FETCH_HEAD"
+    "git -C \"$dir\" merge-base --is-ancestor \"$base\" \"$new\" || { echo 0; exit 0; }",
+    "git -C \"$dir\" rev-list --count \"$base..$new\""
+  ].join("\n")
+  readonly property string updateApplyScript: [
+    "set -e",
+    updateCommon,
+    "[ \"$base\" != \"$new\" ]",
+    "git -C \"$dir\" merge-base --is-ancestor \"$base\" \"$new\"",
+    "mkdir -p \"$data/releases\"",
+    "tmp=\"$data/releases/.$new.tmp\"; rm -rf \"$tmp\"; mkdir -p \"$tmp\"",
+    "git -C \"$dir\" archive \"$new\" | tar -x -C \"$tmp\"",
+    "omarchy plugin validate \"$tmp\" >/dev/null",
+    "[ -f \"$tmp/Service.qml\" ]",
+    "rm -rf \"$data/releases/$new\"; mv \"$tmp\" \"$data/releases/$new\"",
+    "printf '%s\\n' \"$new\" > \"$data/current.tmp\"; mv \"$data/current.tmp\" \"$data/current\"",
+    // Keep the new release and the one running now; older ones go.
+    "for d in \"$data/releases\"/*; do b=${d##*/}; [ \"$b\" = \"$new\" ] || [ \"$b\" = \"$base\" ] || rm -rf \"$d\"; done"
   ].join("\n")
 
   function checkForUpdate() {
@@ -160,7 +195,7 @@ Item {
 
   Process {
     id: updateCheck
-    command: ["bash", "-c", root.updateCheckScript, "omasense-update-check", root.pluginDir]
+    command: ["bash", "-c", root.updateCheckScript, "omasense-update-check", root.repoDir, root.dataDir]
     stdout: StdioCollector {
       onStreamFinished: {
         var n = parseInt(text.trim(), 10)
@@ -173,18 +208,22 @@ Item {
 
   Process {
     id: updater
-    command: ["omarchy-plugin-update", root.pluginId, "--yes"]
+    // With an older entry point that cannot reload Omasense, the shell's
+    // own plugin update (which reloads every plugin) is the way.
+    command: root.host && typeof root.host.reload === "function"
+      ? ["bash", "-c", root.updateApplyScript, "omasense-update", root.repoDir, root.dataDir]
+      : ["omarchy-plugin-update", root.pluginId, "--yes"]
     stderr: StdioCollector {
       onStreamFinished: if (text.length) console.warn("omasense update:", text.slice(0, 2000))
     }
-    // Success makes the shell reload its plugins, and Omasense.qml loads
-    // this file afresh through a new path, so the new version runs without
-    // touching the rest of the shell. An error means it did not go through
-    // (local changes, network, validation).
+    // On success Omasense.qml loads the new release in place of this one;
+    // nothing else in the shell reloads. An error means it did not go
+    // through (network, not a fast-forward, validation).
     onExited: (code, status) => {
       if (code === 0) {
         root.updateState = "idle"
         root.updateCount = 0
+        if (root.host && typeof root.host.reload === "function") Qt.callLater(root.host.reload)
       } else {
         root.updateState = "failed"
       }
