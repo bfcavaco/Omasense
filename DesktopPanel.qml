@@ -518,6 +518,32 @@ PanelWindow {
               }
             }
           }
+          // Which monitors show the cards, when there is more than one.
+          Column {
+            width: parent.width
+            spacing: 6
+            visible: Quickshell.screens.length > 1
+            PlainText {
+              width: parent.width
+              text: strings.t("set.screens")
+              color: panel.pal.text
+              font.pixelSize: Style.font.caption + 2
+            }
+            Flow {
+              width: parent.width
+              spacing: 4
+              Repeater {
+                model: Quickshell.screens
+                Chip {
+                  required property var modelData
+                  pal: panel.pal
+                  text: modelData.name === panel.screenName ? strings.t("set.thisScreen").arg(modelData.name) : modelData.name
+                  selected: panel.omasense ? panel.omasense.showOn(modelData.name) : true
+                  onClicked: panel.omasense.toggleScreen(modelData.name)
+                }
+              }
+            }
+          }
           SettingRow {
             label: strings.t("set.position")
             Row {

@@ -85,7 +85,7 @@ and re-read live when edited by hand:
 | `interval` | seconds between samples: 0.5, 1, 2, 5 (default) or 10 |
 | `side` | `"right"` or `"left"` |
 | `ping` | host pinged every 10 s for the latency figure; `""` or `"off"` turns the ping off |
-| `screens` | output names to show on, e.g. `["DP-1"]`; empty means every monitor |
+| `screens` | output names to show on, e.g. `["DP-1"]`; empty means every monitor. With more than one monitor, the settings list them to show or hide each (the last one showing stays on) |
 | `compact` | do not stretch to the screen height: fewer processes, no service list |
 | `animations` | `false` jumps straight to each new value and stops all motion |
 | `opacity` | card opacity, 0.2 to 1 (the settings show it as transparency) |

@@ -203,6 +203,19 @@ Item {
     if (!Array.isArray(list) || list.length === 0) return true
     return list.indexOf(name) !== -1
   }
+  // Show or hide the cards on one monitor. Every monitor on is stored as
+  // [] (so a monitor plugged in later shows them too), and the last
+  // monitor showing them stays on: its settings are the way back.
+  function toggleScreen(name) {
+    var all = Quickshell.screens.map(function(s) { return s.name })
+    var list = settings.screens
+    var next = Array.isArray(list) && list.length ? list.slice() : all.slice()
+    var i = next.indexOf(name)
+    if (i !== -1) next.splice(i, 1)
+    else next.push(name)
+    if (!all.some(function(n) { return next.indexOf(n) !== -1 })) return
+    updateSetting("screens", all.every(function(n) { return next.indexOf(n) !== -1 }) ? [] : next)
+  }
 
   Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", root.configDir])
 
