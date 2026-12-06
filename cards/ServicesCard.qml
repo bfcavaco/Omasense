@@ -23,6 +23,14 @@ Card {
   accent: sv && sv.failed > 0 ? panel.pal.bad : panel.pal.green
   headline: sv ? strings.t("running").arg(sv.running) : ""
   readonly property int rowHeight: Math.round((Style.font.caption + 2) * 1.6) + 4
+  // The desktop panel's spare pixels (svcPad), a whole pixel to each of the
+  // first rows, so the card still reaches the bottom of the screen.
+  function rowPad(i) {
+    var pad = svcCard.scrolls ? 0 : (panel.svcPad || 0)
+    var n = panel.svcRows
+    if (pad <= 0 || n <= 0) return 0
+    return Math.floor(pad / n) + (i < pad % n ? 1 : 0)
+  }
 
   Row {
     width: parent.width
@@ -87,8 +95,9 @@ Card {
 
       Item {
         required property var modelData
+        required property int index
         width: parent.width
-        height: svcCard.rowHeight
+        height: svcCard.rowHeight + svcCard.rowPad(index)
 
         Rectangle {
           id: svcDot

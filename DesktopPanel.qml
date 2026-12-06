@@ -135,6 +135,9 @@ PanelWindow {
   property int chartBonus: 0
   property int procRows: 6
   property int svcRows: 8
+  // Pixels left under the last service row, less than one row: spread over
+  // the rows so the column still ends at the bottom of the screen.
+  property int svcPad: 0
 
   function stackHeight(column) {
     var total = 0
@@ -157,7 +160,7 @@ PanelWindow {
   }
   function layoutPass() {
     if (!fill) {
-      chartBonus = 0; procRows = 4; svcRows = 0
+      chartBonus = 0; procRows = 4; svcRows = 0; svcPad = 0
       return
     }
     // Main column: the spare height goes to the line charts, evenly.
@@ -171,7 +174,7 @@ PanelWindow {
     var procOn = procCard.visible, svcOn = svcCard.visible
     var prh = procCard.rowHeight, srh = svcCard.rowHeight
     var spareB = availableHeight - stackHeight(colB)
-    var free = spareB + (procOn ? procRows * prh : 0) + (svcOn ? svcRows * srh : 0)
+    var free = spareB + (procOn ? procRows * prh : 0) + (svcOn ? svcRows * srh + svcPad : 0)
     var svcMax = svcCard.sv ? svcCard.sv.list.length : 0
     var procs = procRows, svcs = svcRows
     if (procOn && svcOn) {
@@ -182,8 +185,13 @@ PanelWindow {
     } else if (svcOn) {
       svcs = Math.max(0, Math.min(svcMax, Math.floor(free / srh)))
     }
+    // While rows are left out, the height a whole row no longer fits in
+    // goes to the rows shown instead of leaving the card short.
+    var pad = svcOn && svcs > 0 && svcs < svcMax
+      ? Math.max(0, Math.min(srh - 1, Math.floor(free - (procOn ? procs * prh : 0) - svcs * srh))) : 0
     if (procs !== procRows) procRows = procs
     if (svcs !== svcRows) svcRows = svcs
+    if (pad !== svcPad) svcPad = pad
   }
 
   Timer {
