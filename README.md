@@ -115,10 +115,12 @@ omarchy-shell bfcavaco.omasense openTab processes
 
 ## Updates
 
-When a newer version is on GitHub, an update button (circular arrows, in the
+When a newer version is on GitHub, an update button (a download arrow, in the
 theme's accent) appears on the overview card, left of the position button.
 It runs `omarchy plugin update bfcavaco.omasense --yes`: fast-forward only,
-validated, rolled back if validation fails, then the plugins reload. A
+validated, rolled back if validation fails. When it goes through, the shell
+restarts so the new version runs: the bar and the cards are gone for a
+second or two. A
 warning sign takes its place if the update could not be applied, for example
 when the plugin folder has local changes.
 
