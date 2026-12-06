@@ -2,7 +2,7 @@
 
 function bytes(v, decimals) {
   v = Number(v) || 0
-  var units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"]
+  var units = ["B", "KB", "MB", "GB", "TB", "PB"]
   var i = 0
   while (Math.abs(v) >= 1024 && i < units.length - 1) { v /= 1024; i++ }
   var d = decimals === undefined ? (v >= 100 || i === 0 ? 0 : 1) : decimals
