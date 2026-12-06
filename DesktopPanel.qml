@@ -333,20 +333,12 @@ PanelWindow {
       }
 
       Row {
-        id: cpuStats
         width: parent.width
         readonly property real cell: width / 3
-        // Whole-machine power from the SMC/hwmon; falls back to the load
-        // average where the hardware reports no such sensor.
-        readonly property bool hasPower: !!(panel.s && panel.s.sensors && panel.s.sensors.powerW)
-        property real powerShown: hasPower ? panel.s.sensors.powerW : 0
-        Behavior on powerShown { Glide { span: panel.glideMs } }
         Stat {
           width: parent.cell
-          label: strings.t(cpuStats.hasPower ? "totalPower" : "load")
-          value: !panel.s ? "—"
-            : cpuStats.hasPower ? cpuStats.powerShown.toFixed(1) + " W"
-            : panel.s.cpu.load.map(function(v) { return v.toFixed(1) }).join(" ")
+          label: strings.t("load")
+          value: panel.s ? panel.s.cpu.load.map(function(v) { return v.toFixed(1) }).join(" ") : "—"
           labelColor: panel.pal.muted; valueColor: panel.pal.text
         }
         Stat {
@@ -786,13 +778,14 @@ PanelWindow {
     Card {
       id: sensorCard
       readonly property var sn: panel.s ? panel.s.sensors : null
-      visible: !!(sn && (sn.fans.length || sn.temps.length))
+      visible: !!(sn && (sn.fans.length || sn.temps.length || sn.powerW))
       pal: panel.pal
       order: 6
       ready: panel.ready
       icon: "\u{F050F}"
       title: strings.t("sensors")
       accent: panel.pal.red
+      headline: sn && sn.powerW ? "\u{F0241} " + strings.t("systemPower").arg(sn.powerW.toFixed(1)) : ""
 
       Repeater {
         model: sensorCard.sn ? sensorCard.sn.fans : []

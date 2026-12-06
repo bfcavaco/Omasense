@@ -25,6 +25,7 @@
   "noInternet": "No reply",
   "storage": "Storage",
   "sensors": "Sensors",
+  "systemPower": "%1 W system",
   "processes": "Processes",
   "procCount": "%1 total",
   "services": "Services",
@@ -41,6 +42,5 @@
   "dev.wifi": "Wi-Fi",
   "dev.audio": "Audio amp",
   "dev.board": "Board",
-  "dev.other": "Sensor",
-  "totalPower": "System power"
+  "dev.other": "Sensor"
 }
