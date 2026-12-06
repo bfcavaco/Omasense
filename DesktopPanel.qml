@@ -216,10 +216,13 @@ PanelWindow {
 
       Item {
         width: parent.width
-        height: hostCol.implicitHeight
+        height: hostCol.implicitHeight + hostCol.y
 
         Column {
           id: hostCol
+          // Raised so the top of the name (or logo) lines up with the top of
+          // the uptime digits, on the card's inner edge.
+          y: -(hostName.baselineOffset + hostInk.tightBoundingRect.y)
           width: parent.width
           spacing: 2
 
@@ -261,7 +264,7 @@ PanelWindow {
           readonly property string svg: (Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy") + "/logo.svg"
           visible: !!(panel.s && String(panel.s.host).toLowerCase() === "omarchy") && logoImg.status === Image.Ready
           x: hostName.x + hostInk.tightBoundingRect.x
-          y: hostName.y + hostName.baselineOffset + hostInk.tightBoundingRect.y
+          y: hostCol.y + hostName.y + hostName.baselineOffset + hostInk.tightBoundingRect.y
           height: hostInk.tightBoundingRect.height
           width: height * 1215 / 285
 
