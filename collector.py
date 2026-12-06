@@ -582,7 +582,8 @@ def sensors():
                 high = read_int(f"{d}/temp{n}_max")
                 bad = crit / 1000 if crit and 30000 < crit < 150000 else TEMP_BAD
                 warn = high / 1000 if high and 30000 < high < bad * 1000 else min(TEMP_WARN, bad - 10)
-                temps.append({"kind": device[0], "device": device[1], "part": temp_part(label, chip),
+                temps.append({"key": f"{h}/{n}", "kind": device[0], "device": device[1],
+                              "part": temp_part(label, chip),
                               "chip": clip(chip, 32), "c": val / 1000, "warn": warn, "bad": bad})
             elif kind == "power" and power is None and "total" in label.lower():
                 power = val / 1e6
