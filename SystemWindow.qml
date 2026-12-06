@@ -57,9 +57,13 @@ FloatingWindow {
   function relayout() {
     var card = current()
     if (!card || !ready) return
-    // The CPU tab lists every core under the overall card, so its chart
-    // takes a share of the height and the list scrolls.
-    if (tab === "cpu") { chartBonus = Math.max(100, Math.round(flick.height * 0.4) - ringSize); return }
+    // The CPU tab keeps the overall card fixed on top, its chart taking a
+    // share of the height, and the core list scrolls below it.
+    if (tab === "cpu") {
+      var area = win.height - header.y - header.height - 30
+      chartBonus = Math.max(60, Math.round(area * 0.4) - ringSize)
+      return
+    }
     var spare = flick.height - card.implicitHeight - 32
     var charts = tab === "network" || tab === "storage" || tab === "cpu" || tab === "gpu" || tab === "memory"
     if (!charts) return
@@ -128,12 +132,24 @@ FloatingWindow {
       }
     }
 
+    // Overall CPU, fixed above the scrolling core list.
+    Item {
+      id: cpuHead
+      visible: win.tab === "cpu"
+      anchors.top: header.bottom
+      anchors.topMargin: 14
+      x: 20
+      width: parent.width - 40
+      height: visible ? cpuCard.height : 0
+      CpuCard { id: cpuCard; panel: host; width: parent.width; visible: true }
+    }
+
     // ------------------------------------------------------------- cards
     Flickable {
       id: flick
       visible: win.tab !== "processes"
-      anchors.top: header.bottom
-      anchors.topMargin: 14
+      anchors.top: win.tab === "cpu" ? cpuHead.bottom : header.bottom
+      anchors.topMargin: win.tab === "cpu" ? 10 : 14
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.bottom: parent.bottom
@@ -148,13 +164,12 @@ FloatingWindow {
         x: (flick.width - width) / 2
         height: win.current() ? win.current().height : 0
 
-        // Overall CPU on top, then one card per core, each on its own row.
+        // One card per core, each on its own row, under the fixed overall
+        // card.
         Column {
           id: cpuTab
           width: parent.width
-          spacing: 10
           visible: win.tab === "cpu"
-          CpuCard { id: cpuCard; panel: host; width: parent.width; visible: true }
           Column {
             id: coreList
             width: parent.width
