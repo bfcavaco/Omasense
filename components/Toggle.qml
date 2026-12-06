@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Commons
 
-// An on/off switch in the theme's accent.
+// An on/off switch: green when on, grey when off.
 Rectangle {
   id: toggle
   property bool checked: false
@@ -13,9 +13,13 @@ Rectangle {
   implicitWidth: 34
   implicitHeight: 18
   radius: height / 2
-  color: checked ? Qt.alpha(pal.accent || "white", 0.9) : Qt.rgba(1, 1, 1, mouse.containsMouse ? 0.14 : 0.08)
+  // On: a translucent wash of green with its border, like the process
+  // table's buttons, and a green knob. Off: grey track, grey knob.
+  readonly property color onColor: pal.green || "#9ece6a"
+  color: checked ? Qt.alpha(onColor, mouse.containsMouse ? 0.42 : 0.28)
+       : Qt.rgba(1, 1, 1, mouse.containsMouse ? 0.14 : 0.08)
   border.width: 1
-  border.color: checked ? "transparent" : Qt.rgba(1, 1, 1, 0.10)
+  border.color: checked ? Qt.alpha(onColor, 0.45) : Qt.rgba(1, 1, 1, 0.10)
   Behavior on color { ColorAnimation { duration: toggle.dur; easing.type: Easing.OutCubic } }
 
   Rectangle {
@@ -24,7 +28,8 @@ Rectangle {
     radius: width / 2
     y: 3
     x: toggle.checked ? toggle.width - width - 3 : 3
-    color: toggle.checked ? (toggle.pal.background || "black") : (toggle.pal.text || "white")
+    color: toggle.checked ? toggle.onColor : (toggle.pal.muted || "gray")
+    Behavior on color { ColorAnimation { duration: toggle.dur; easing.type: Easing.OutCubic } }
     Behavior on x { NumberAnimation { duration: toggle.dur; easing.type: Easing.OutCubic } }
   }
 
