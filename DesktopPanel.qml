@@ -39,6 +39,7 @@ PanelWindow {
   property bool remapping: false
   onLayerNameChanged: {
     remapping = true
+    keepSettled = true
     remapTimer.restart()
   }
   Timer {
@@ -147,6 +148,12 @@ PanelWindow {
 
   function relayout() {
     if (!ready) return
+    var before = chartBonus + "/" + procRows + "/" + svcRows
+    layoutPass()
+    // Still settling while a pass changes something.
+    if (!settled && before !== chartBonus + "/" + procRows + "/" + svcRows) settleTimer.restart()
+  }
+  function layoutPass() {
     if (!fill) {
       chartBonus = 0; procRows = 4; svcRows = 0
       return
@@ -191,7 +198,36 @@ PanelWindow {
     target: panel.omasense
     function onRevisionChanged() { panel.scheduleRelayout() }
   }
-  onReadyChanged: scheduleRelayout()
+  onReadyChanged: { scheduleRelayout(); if (!settled) settleTimer.restart() }
+
+  // A panel that comes up (at start, or shown again on a monitor) lays
+  // itself out unseen: its cards change height over a few passes, and
+  // that should not show. Once a pass changes nothing for a while it
+  // appears, easing in from a touch larger. A blur change remaps the
+  // surface but keeps the layout, so it shows straight away.
+  property bool settled: false
+  property bool keepSettled: false
+  // Hidden while the panel is unmapped, so it is already out of sight
+  // the moment it maps again.
+  onVisibleChanged: {
+    if (keepSettled) {
+      if (visible) keepSettled = false
+      return
+    }
+    if (!visible) {
+      settleTimer.stop()
+      settled = false
+      return
+    }
+    scheduleRelayout()
+    settleTimer.restart()
+  }
+  Timer {
+    id: settleTimer
+    interval: 450
+    running: true
+    onTriggered: if (panel.ready) panel.settled = true; else restart()
+  }
   onFillChanged: scheduleRelayout()
 
   // The main column sits against the screen edge; the two columns trade
@@ -200,6 +236,11 @@ PanelWindow {
     id: columns
     width: panel.implicitWidth
     height: panel.implicitHeight
+    opacity: panel.settled ? 1 : 0
+    scale: panel.settled ? 1 : 1.04
+    transformOrigin: panel.onRight ? Item.TopRight : Item.TopLeft
+    Behavior on opacity { NumberAnimation { duration: panel.dur(220); easing.type: Easing.OutCubic } }
+    Behavior on scale { NumberAnimation { duration: panel.dur(260); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
 
     Column {
       id: colA
