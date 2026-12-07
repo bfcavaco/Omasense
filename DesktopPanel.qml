@@ -309,6 +309,21 @@ PanelWindow {
 
   // The main column sits against the screen edge; the two columns trade
   // places, gliding past each other, while the panel crosses the screen.
+  // A picture of the cards for the desktop overview (Service.snapshot): saved
+  // to `file`, then `done` gets where they sit on the screen, or null.
+  function snapshotTo(file, done) {
+    if (!visible || columns.width <= 0 || columns.height <= 0) return false
+    return columns.grabToImage(function(result) {
+      if (!result.saveToFile(file)) { done(null); return }
+      done({
+        x: Math.round(panel.slideX),
+        y: Math.round(panel.reserved[1] + panel.edge),
+        w: Math.round(columns.width),
+        h: Math.round(columns.height)
+      })
+    })
+  }
+
   ShaderEffectSource {
     sourceItem: panel.wsSliding ? columns : null
     live: true
