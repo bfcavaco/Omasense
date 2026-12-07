@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.Commons
@@ -49,12 +50,15 @@ PanelWindow {
   }
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-  // Always anchored to the left edge; the side is a distance from it, so a
-  // switch of side can slide the panel across the screen.
+  // As wide as the screen, so the cards can slide across it with the desktop
+  // (below); only the cards take clicks. The side is a distance from the left
+  // edge, so a switch of side can slide the panel across the screen.
   anchors {
     top: true
     left: true
+    right: true
   }
+  mask: Region { item: columns }
   readonly property bool onRight: omasense ? omasense.side === "right" : true
   readonly property int sideX: onRight
     ? Math.max(edge, (screen ? screen.width : 2560) - implicitWidth - edge)
@@ -62,7 +66,6 @@ PanelWindow {
   property int slideX: sideX
   margins {
     top: edge
-    left: slideX
   }
   // Glides when the side changes; settles at once when it is only the
   // screen or the panel's own width that changed.
@@ -97,6 +100,70 @@ PanelWindow {
   }
 
   implicitWidth: panel.cardWidth * 2 + panel.gap
+
+  // ------------------------------------------------- desktop switch slide
+  //
+  // The cards are on every desktop, so they go with the desktop when it
+  // changes: Hyprland slides the windows out and the next desktop's in, and
+  // the cards do the same, at the same speed and curve (read from Hyprland's
+  // "workspaces" animation). The cards coming in are the live ones; the ones
+  // going out are a picture of them.
+  property bool wsAnimEnabled: true
+  property bool wsAnimVertical: false
+  property int wsAnimMs: 300
+  property var wsAnimCurve: [0.23, 1, 0.32, 1, 1, 1]
+  Process {
+    running: true
+    command: ["hyprctl", "-j", "animations"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          var data = JSON.parse(text)
+          var list = Array.isArray(data) && Array.isArray(data[0]) ? data[0] : []
+          var curves = Array.isArray(data) && Array.isArray(data[1]) ? data[1] : []
+          for (var i = 0; i < list.length; i++) {
+            if (list[i].name !== "workspaces") continue
+            var a = list[i]
+            panel.wsAnimEnabled = a.enabled !== false && String(a.style || "slide").indexOf("slide") === 0
+            panel.wsAnimVertical = String(a.style || "").indexOf("vert") !== -1
+            if (a.speed > 0) panel.wsAnimMs = Math.round(a.speed * 100)
+            for (var j = 0; j < curves.length; j++)
+              if (curves[j].name === a.bezier) panel.wsAnimCurve = [curves[j].X0, curves[j].Y0, curves[j].X1, curves[j].Y1, 1, 1]
+          }
+        } catch (e) {}
+      }
+    }
+  }
+  readonly property int wsId: hyprMonitor && hyprMonitor.activeWorkspace ? hyprMonitor.activeWorkspace.id : 0
+  property int lastWsId: 0
+  property int wsDir: 1
+  property real wsProgress: 1
+  readonly property bool wsSliding: wsSlide.running
+  readonly property real wsSpan: wsAnimVertical ? (screen ? screen.height : 1440) : (screen ? screen.width : 2560)
+  onWsIdChanged: {
+    var prev = lastWsId
+    lastWsId = wsId
+    if (prev <= 0 || wsId <= 0 || !visible || !animate || !wsAnimEnabled) {
+      wsSlide.stop()
+      wsProgress = 1
+      return
+    }
+    wsDir = wsId > prev ? 1 : -1
+    wsSlide.restart()
+  }
+  NumberAnimation {
+    id: wsSlide
+    target: panel
+    property: "wsProgress"
+    from: 0
+    to: 1
+    duration: Style.duration(panel.wsAnimMs)
+    easing.type: Easing.Bezier
+    easing.bezierCurve: panel.wsAnimCurve
+  }
+  // Where the live cards are (coming in) and the picture (going out).
+  readonly property real wsInShift: wsSliding ? wsDir * (1 - wsProgress) * wsSpan : 0
+  readonly property real wsOutShift: wsSliding ? -wsDir * wsProgress * wsSpan : 0
   implicitHeight: Math.max(60, colA.implicitHeight, colB.implicitHeight)
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -242,8 +309,21 @@ PanelWindow {
 
   // The main column sits against the screen edge; the two columns trade
   // places, gliding past each other, while the panel crosses the screen.
+  ShaderEffectSource {
+    sourceItem: panel.wsSliding ? columns : null
+    live: true
+    visible: panel.wsSliding
+    x: columns.x - (panel.wsAnimVertical ? 0 : panel.wsInShift - panel.wsOutShift)
+    y: columns.y - (panel.wsAnimVertical ? panel.wsInShift - panel.wsOutShift : 0)
+    width: columns.width
+    height: columns.height
+    opacity: columns.opacity
+  }
+
   Item {
     id: columns
+    x: panel.slideX + (panel.wsAnimVertical ? 0 : panel.wsInShift)
+    y: panel.wsAnimVertical ? panel.wsInShift : 0
     width: panel.implicitWidth
     height: panel.implicitHeight
     opacity: panel.settled ? 1 : 0
