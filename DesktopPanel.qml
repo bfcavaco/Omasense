@@ -546,9 +546,57 @@ PanelWindow {
       // is in the settings.
       Item {
         width: parent.width
-        height: buttons.implicitHeight
+        height: buttons.implicitHeight + clockRow.shownHeight
+
+        // The date and time above the version while no bar holds space on
+        // this screen (the bar hidden or set to hide itself), when nothing
+        // else on screen tells the time.
+        Row {
+          id: clockRow
+          readonly property bool shown: panel.reserved[1] === 0 && panel.reserved[3] === 0
+          readonly property real shownHeight: (clockTime.implicitHeight + 2) * fold
+          property real fold: shown ? 1 : 0
+          Behavior on fold { NumberAnimation { duration: panel.dur(200); easing.type: Easing.OutCubic } }
+          property date now: new Date()
+          readonly property var loc: Qt.locale(Commons.I18n.formatLocale)
+          anchors.left: parent.left
+          anchors.bottom: versionText.top
+          anchors.bottomMargin: 2
+          spacing: 8
+          opacity: fold
+          visible: fold > 0
+
+          Timer {
+            // Ticks on the minute.
+            running: clockRow.shown
+            repeat: true
+            triggeredOnStart: true
+            interval: 1000
+            onTriggered: {
+              var d = new Date()
+              if (d.getMinutes() !== clockRow.now.getMinutes() || d.getHours() !== clockRow.now.getHours()
+                  || d.getDate() !== clockRow.now.getDate()) clockRow.now = d
+            }
+          }
+          PlainText {
+            id: clockTime
+            text: clockRow.loc.toString(clockRow.now, clockRow.loc.timeFormat(Locale.ShortFormat))
+            color: panel.pal.accent
+            font.pixelSize: Style.font.subtitle + 2
+            font.bold: true
+            elide: Text.ElideNone
+          }
+          PlainText {
+            anchors.baseline: clockTime.baseline
+            text: clockRow.loc.toString(clockRow.now, "ddd, d MMM")
+            color: panel.pal.text
+            font.pixelSize: Style.font.bodySmall + 2
+            elide: Text.ElideNone
+          }
+        }
 
         PlainText {
+          id: versionText
           anchors.left: parent.left
           // Its baseline on the buttons' bottom edge: the text has no
           // descenders, so its ink ends where they do.
@@ -562,7 +610,7 @@ PanelWindow {
         Row {
           id: buttons
           anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
+          anchors.bottom: parent.bottom
           spacing: 5
           // Shown only while there is a newer version on GitHub.
           Chip {
