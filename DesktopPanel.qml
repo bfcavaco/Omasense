@@ -398,13 +398,15 @@ PanelWindow {
             font.bold: true
           }
           PlainText {
-            width: parent.width
+            id: boardLine
+            width: parent.width - deskMonitor.width - 10
             text: panel.s ? (panel.s.board || panel.s.cpuModel) : ""
             color: panel.pal.text
             font.pixelSize: Style.font.bodySmall + 2
           }
           PlainText {
-            width: parent.width
+            id: osLine
+            width: parent.width - deskMonitor.width - 10
             text: panel.s ? panel.s.os + " · " + panel.s.kernel : ""
             color: panel.pal.muted
             font.pixelSize: Style.font.caption + 2
@@ -457,6 +459,56 @@ PanelWindow {
             // Follow the mask's own antialiased alpha.
             maskThresholdMin: 0.5
             maskSpreadAtMin: 1.0
+          }
+        }
+
+        // A small monitor with the number of the desktop showing on this
+        // screen, as the bar numbers it (slot 10 is 0), right of the two
+        // lines under the name, above the buttons.
+        Item {
+          id: deskMonitor
+          readonly property int slot: panel.wsId > 0 ? (panel.wsId - 1) % 10 + 1 : 0
+          readonly property real top: hostCol.y + boardLine.y
+          readonly property real span: osLine.y + osLine.height - boardLine.y
+          visible: slot > 0
+          anchors.right: parent.right
+          y: top
+          height: span
+          width: Math.round(span * 1.5)
+
+          Rectangle {
+            id: deskScreen
+            width: parent.width
+            height: Math.round(parent.height * 0.76)
+            radius: 4
+            color: Qt.alpha(panel.pal.accent, 0.14)
+            border.width: 1.5
+            border.color: Qt.alpha(panel.pal.accent, 0.55)
+
+            PlainText {
+              anchors.centerIn: parent
+              text: deskMonitor.slot === 10 ? "0" : String(deskMonitor.slot)
+              color: panel.pal.accent
+              font.pixelSize: Math.round(deskScreen.height * 0.62)
+              font.bold: true
+              elide: Text.ElideNone
+            }
+          }
+          // Neck and foot.
+          Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: deskScreen.height
+            width: 3
+            height: Math.max(1, parent.height - deskScreen.height - 2)
+            color: Qt.alpha(panel.pal.accent, 0.55)
+          }
+          Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            width: Math.round(parent.width * 0.4)
+            height: 2
+            radius: 1
+            color: Qt.alpha(panel.pal.accent, 0.55)
           }
         }
 
