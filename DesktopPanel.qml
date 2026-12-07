@@ -309,18 +309,33 @@ PanelWindow {
 
   // The main column sits against the screen edge; the two columns trade
   // places, gliding past each other, while the panel crosses the screen.
-  // A picture of the cards for the desktop overview (Service.snapshot): saved
-  // to `file`, then `done` gets where they sit on the screen, or null.
+  // A picture of the cards for the desktop overview (Service.snapshot): `done`
+  // gets where they sit on the screen, or null. With a `file` it is saved
+  // there as PNG, which holds up the whole shell (the encoding runs on the
+  // thread every plugin shares); without, it stays in memory and geom.url
+  // names it for an Image in this shell, until the next picture replaces it.
+  property var heldGrab: null
   function snapshotTo(file, done) {
     if (!visible || columns.width <= 0 || columns.height <= 0) return false
     return columns.grabToImage(function(result) {
-      if (!result.saveToFile(file)) { done(null); return }
-      done({
+      var geom = {
         x: Math.round(panel.slideX),
         y: Math.round(panel.reserved[1] + panel.edge),
         w: Math.round(columns.width),
         h: Math.round(columns.height)
-      })
+      }
+      if (file) {
+        if (!result.saveToFile(file)) { done(null); return }
+        geom.file = file
+      } else {
+        // The picture an Image already shows stays with it; the old one is
+        // let go now rather than whenever the garbage collector runs.
+        var old = panel.heldGrab
+        panel.heldGrab = result
+        geom.url = String(result.url)
+        if (old) old.destroy()
+      }
+      done(geom)
     })
   }
 

@@ -107,15 +107,18 @@ Item {
   }
 
   // omarchy-shell bfcavaco.omasense show | hide | toggle | openWindow | closeWindow | toggleWindow
-  //   | openTab <tab> | checkUpdate | update | updateStatus | snapshot
+  //   | openTab <tab> | checkUpdate | update | updateStatus | snapshot | snapshotInMemory
   ShellIpc {
     target: "bfcavaco.omasense"
     function show() { root.shown = true }
     function hide() { root.shown = false }
     function toggle() { root.shown = !root.shown }
     // A picture of each screen's cards, for a desktop overview to draw
-    // (see snapshot() below).
-    function snapshot(): void { root.snapshot() }
+    // (see snapshot() below). snapshot saves them as PNG files, which holds
+    // up the whole shell for a moment; snapshotInMemory keeps them in memory,
+    // named by image URLs for an Image in this shell: no wait, nothing saved.
+    function snapshot(): void { root.snapshot(true) }
+    function snapshotInMemory(): void { root.snapshot(false) }
     function openWindow() { root.windowOpen = true }
     function closeWindow() { root.windowOpen = false }
     function toggleWindow() { root.windowOpen = !root.windowOpen }
@@ -436,9 +439,10 @@ Item {
   // Another plugin cannot reach this one's windows, and a compositor capture
   // takes a whole screen, not one layer. So a desktop overview (Omaspaces)
   // asks for a picture: each screen's cards are saved as a PNG in
-  // $XDG_RUNTIME_DIR/omasense, and snapshot.json is written last, naming them
-  // with where they sit on their screen (logical pixels):
-  // { stamp, shown, panels: { "<screen>": { file, x, y, w, h } } }.
+  // $XDG_RUNTIME_DIR/omasense (toFiles), or kept in memory under an image
+  // URL that an Image in this shell loads at once, and snapshot.json is
+  // written last, naming them with where they sit on their screen (logical
+  // pixels): { stamp, shown, panels: { "<screen>": { file | url, x, y, w, h } } }.
   readonly property string snapshotDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/omasense"
   property int snapshotSerial: 0
   Process {
@@ -451,7 +455,7 @@ Item {
     atomicWrites: true
     printErrors: false
   }
-  function snapshot() {
+  function snapshot(toFiles) {
     var serial = ++snapshotSerial
     var stamp = Date.now()
     var result = { stamp: stamp, shown: root.shown, panels: {} }
@@ -466,9 +470,9 @@ Item {
       if (!panel || !panel.visible) continue
       waiting++
       ;(function(p) {
-        var file = root.snapshotDir + "/cards-" + p.screenName + ".png"
+        var file = toFiles ? root.snapshotDir + "/cards-" + p.screenName + ".png" : ""
         if (!p.snapshotTo(file, function(geom) {
-          if (geom) { geom.file = file; result.panels[p.screenName] = geom }
+          if (geom) result.panels[p.screenName] = geom
           waiting--
           finish()
         })) waiting--
