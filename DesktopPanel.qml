@@ -468,13 +468,13 @@ PanelWindow {
         Item {
           id: deskMonitor
           readonly property int slot: panel.wsId > 0 ? (panel.wsId - 1) % 10 + 1 : 0
-          readonly property real top: hostCol.y + boardLine.y
-          readonly property real span: osLine.y + osLine.height - boardLine.y
+          readonly property real lineTop: hostCol.y + boardLine.y
+          readonly property real lineSpan: osLine.y + osLine.height - boardLine.y
           visible: slot > 0
           anchors.right: parent.right
-          y: top
-          height: span
-          width: Math.round(span * 1.5)
+          y: lineTop
+          height: lineSpan
+          width: Math.round(lineSpan * 1.5)
 
           Rectangle {
             id: deskScreen
