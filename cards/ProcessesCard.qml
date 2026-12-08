@@ -27,8 +27,38 @@ Card {
   readonly property int rowHeight: procList.rowHeight
   ListModel { id: procModel }
 
+  // Column the rows are sorted by: "cpu" (the default), "mem", "memPct"
+  // or "name". The numbers sort biggest first: the card shows the top
+  // users of that resource. Names sort A to Z, Z to A on a second click,
+  // among the busiest processes.
+  property string sortKey: "cpu"
+  property bool nameDesc: false
+  function sortBy(key) {
+    if (key === "name" && sortKey === "name") nameDesc = !nameDesc
+    else if (key === "name") nameDesc = false
+    sortKey = key
+    syncProcs()
+  }
+
+  function sortedTop() {
+    if (!panel.s) return []
+    var procs = panel.s.procs
+    var byMem = sortKey === "mem" || sortKey === "memPct"
+    var top = (byMem && procs.topMem && procs.topMem.length ? procs.topMem : procs.top).slice(0, panel.procRows)
+    if (sortKey === "name") {
+      var dir = nameDesc ? -1 : 1
+      top.sort(function(a, b) {
+        var x = String(a.name).toLowerCase(), y = String(b.name).toLowerCase()
+        if (x < y) return -dir
+        if (x > y) return dir
+        return a.pid - b.pid
+      })
+    }
+    return top
+  }
+
   function syncProcs() {
-    var top = panel.s ? panel.s.procs.top.slice(0, panel.procRows) : []
+    var top = sortedTop()
     for (var i = 0; i < top.length; i++) {
       var p = top[i]
       var at = -1
@@ -53,6 +83,83 @@ Card {
   Connections {
     target: panel
     function onProcRowsChanged() { procCard.syncProcs() }
+  }
+
+  // Column headings: an icon for what each column holds, clicked to sort
+  // by it. The one in use takes the card's colour and an arrow.
+  Item {
+    id: procHeader
+    width: parent.width
+    height: procList.rowHeight - 2
+    readonly property real cpuRight: width - 44 - 8 - 64 - 8
+
+    HeaderIcon {
+      key: "name"
+      glyph: "\u{F0614}"
+      alignRight: false
+      x: 0
+      width: parent.width * 0.33
+    }
+    HeaderIcon {
+      key: "cpu"
+      glyph: "\u{F0EE0}"
+      x: parent.width * 0.33 + 8
+      width: procHeader.cpuRight - x
+    }
+    HeaderIcon {
+      key: "mem"
+      glyph: "\u{F035B}"
+      x: parent.width - 44 - 8 - 64
+      width: 64
+    }
+    HeaderIcon {
+      key: "memPct"
+      glyph: "\u{F012B}"
+      x: parent.width - 44
+      width: 44
+    }
+  }
+
+  component HeaderIcon: Item {
+    id: hi
+    property string key: ""
+    property string glyph: ""
+    property bool alignRight: true
+    readonly property bool active: procCard.sortKey === key
+    height: parent ? parent.height : 0
+
+    Row {
+      anchors.verticalCenter: parent.verticalCenter
+      anchors.right: hi.alignRight ? parent.right : undefined
+      anchors.left: hi.alignRight ? undefined : parent.left
+      spacing: 2
+      layoutDirection: hi.alignRight ? Qt.RightToLeft : Qt.LeftToRight
+
+      PlainText {
+        anchors.verticalCenter: parent.verticalCenter
+        text: hi.glyph
+        color: hi.active ? procCard.accent
+          : hiMouse.containsMouse ? procCard.pal.text : procCard.pal.muted
+        font.pixelSize: Style.font.caption + 5
+        elide: Text.ElideNone
+      }
+      // Which way the column runs: down for the biggest (or Z) first.
+      PlainText {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: hi.active
+        text: hi.key === "name" && !procCard.nameDesc ? "\u{F0360}" : "\u{F035D}"
+        color: procCard.accent
+        font.pixelSize: Style.font.caption + 3
+        elide: Text.ElideNone
+      }
+    }
+    MouseArea {
+      id: hiMouse
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onClicked: procCard.sortBy(hi.key)
+    }
   }
 
   ListView {

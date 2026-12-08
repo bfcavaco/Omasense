@@ -550,11 +550,14 @@ class Procs:
                 rows.append((cpu, rss, pid, name, f[0]))
         self.prev, self.prev_t = cur, now
         rows.sort(key=lambda r: r[0], reverse=True)
-        top = [{"pid": int(r[2]), "name": clip(r[3], 32), "cpu": round(r[0], 2),
-                "mem": r[1], "memPct": round(r[1] / mem_total * 100, 2) if mem_total else 0,
-                "state": r[4]} for r in rows[:48]]
-        by_mem = sorted(rows, key=lambda r: r[1], reverse=True)[:5]
-        top_mem = [{"pid": int(r[2]), "name": clip(r[3], 32), "mem": r[1]} for r in by_mem]
+        def entry(r):
+            return {"pid": int(r[2]), "name": clip(r[3], 32), "cpu": round(r[0], 2),
+                    "mem": r[1], "memPct": round(r[1] / mem_total * 100, 2) if mem_total else 0,
+                    "state": r[4]}
+        top = [entry(r) for r in rows[:48]]
+        # The biggest by memory too, for the processes card sorted by it.
+        by_mem = sorted(rows, key=lambda r: r[1], reverse=True)[:48]
+        top_mem = [entry(r) for r in by_mem]
         return {"count": len(cur), "threads": threads, "top": top, "topMem": top_mem}
 
 
