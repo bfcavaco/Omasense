@@ -796,11 +796,15 @@ PanelWindow {
             // The cross is drawn, not a font glyph: a glyph's hinting and
             // antialiasing leave its ink a little lopsided at this size, and
             // two bars rotated about the chip's centre sit dead centre.
-            text: asking ? strings.t("close.confirm") : ""
+            text: asking ? strings.t("close.confirm").toUpperCase() : ""
             // As big as the buttons beside the version (an empty label is
             // shorter than an icon's line).
             height: sideChip.height
             width: asking ? implicitWidth : height
+            // Grows into the word when it asks, and shrinks back; the word
+            // is cut to the chip while it grows.
+            clip: true
+            Behavior on width { NumberAnimation { duration: panel.dur(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
             Repeater {
               model: closeChip.asking ? [] : [45, -45]
               Rectangle {
