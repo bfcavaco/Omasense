@@ -757,30 +757,16 @@ PanelWindow {
             height: sideChip.height
             width: height
             onClicked: panel.settingsOpen = !panel.settingsOpen
-            Item {
-              anchors.centerIn: parent
-              width: 1
-              height: 1
+            ChipIcon {
+              anchors.fill: parent
+              kind: "chevron"
+              lift: 1
+              color: settingsChip.tinted ? settingsChip.wash : (panel.pal.text || "white")
+              // Turning a whole canvas half round lands every pixel on a
+              // pixel, so pointing up it is as exact as pointing down.
               rotation: panel.settingsOpen ? 180 : 0
               Behavior on rotation { NumberAnimation { duration: panel.dur(220); easing.type: Easing.OutCubic } }
-              Repeater {
-                model: [-1, 1]
-                Rectangle {
-                  required property var modelData
-                  readonly property real len: Math.round(settingsChip.height * 0.32)
-                  x: 0.5 + modelData * len * 0.3536 - width / 2
-                  // A pixel lower: a chevron's ink gathers at its point, and
-                  // centred exactly it reads as sitting high. Inside the
-                  // turning item, so pointing up it moves up instead.
-                  y: 1.5 - height / 2
-                  width: len
-                  height: 2.5
-                  radius: 1.25
-                  rotation: modelData * -45
-                  antialiasing: true
-                  color: settingsChip.tinted ? settingsChip.wash : (panel.pal.text || "white")
-                }
-              }
+            }
             }
           }
           // Closes Omasense on every screen, after a second click to
@@ -794,9 +780,7 @@ PanelWindow {
             pal: panel.pal
             // Red, see-through, the cross in bold; stronger while it asks.
             tint: asking ? panel.pal.bad : panel.pal.red
-            // The cross is drawn, not a font glyph: a glyph's hinting and
-            // antialiasing leave its ink a little lopsided at this size, and
-            // two bars rotated about the chip's centre sit dead centre.
+            // The cross is drawn (ChipIcon), not a font glyph.
             text: asking ? strings.t("close.confirm").toUpperCase() : ""
             // As big as the buttons beside the version (an empty label is
             // shorter than an icon's line).
@@ -806,18 +790,12 @@ PanelWindow {
             // is cut to the chip while it grows.
             clip: true
             Behavior on width { NumberAnimation { duration: panel.dur(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
-            Repeater {
-              model: closeChip.asking ? [] : [45, -45]
-              Rectangle {
-                required property var modelData
-                anchors.centerIn: parent
-                width: Math.round(closeChip.height * 0.42)
-                height: 2.5
-                radius: 1.25
-                rotation: modelData
-                antialiasing: true
-                color: closeChip.wash
-              }
+            ChipIcon {
+              anchors.fill: parent
+              visible: !closeChip.asking
+              kind: "close"
+              color: closeChip.wash
+            }
             }
             onClicked: {
               if (!asking) { asking = true; closeTimer.restart(); return }
