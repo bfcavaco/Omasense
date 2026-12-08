@@ -145,9 +145,6 @@ Card {
         anchors.verticalCenter: parent.verticalCenter
         text: hi.glyph
         color: hi.tint
-        // A touch dimmer while the pointer is elsewhere and the column is
-        // not the one in use.
-        opacity: hi.active || hiMouse.containsMouse ? 1 : 0.8
         // The size of the cards' own icons (Card.qml).
         font.pixelSize: Style.font.subtitle + 4
         elide: Text.ElideNone
