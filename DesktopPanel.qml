@@ -634,7 +634,8 @@ PanelWindow {
           pal: panel.pal
           // Red, see-through, the cross in bold; stronger while it asks.
           tint: asking ? panel.pal.bad : panel.pal.red
-          text: asking ? strings.t("close.confirm") : "\u{F0156}"
+          // md-close-thick: a cross with weight, like the icons beside it.
+          text: asking ? strings.t("close.confirm") : "\u{F1398}"
           onClicked: {
             if (!asking) { asking = true; closeTimer.restart(); return }
             asking = false

@@ -16,7 +16,8 @@ Rectangle {
   signal clicked()
   function dur(ms) { return pal.motion === false ? 0 : Style.duration(ms) }
 
-  implicitWidth: label.implicitWidth + 16
+  // An icon-only chip is a circle; one with words, a pill.
+  implicitWidth: iconOnly ? implicitHeight : label.implicitWidth + 16
   implicitHeight: label.implicitHeight + 8
   radius: height / 2
   color: tinted ? Qt.alpha(wash, mouse.containsMouse ? 0.42 : 0.24)
