@@ -429,6 +429,34 @@ Item {
     onTriggered: { Hyprland.refreshMonitors(); Hyprland.refreshToplevels() }
   }
 
+  // An entry in the app launcher, so the cards closed from their button
+  // come back the way any app opens: "Omasense" shows them, and its
+  // actions open the window or hide the cards. Written (or rewritten, when
+  // it changes) at every start into the user's applications and icons.
+  readonly property string launcherScript: [
+    "set -e",
+    "src=$1; d=${XDG_DATA_HOME:-$HOME/.local/share}",
+    "icon=$d/icons/hicolor/scalable/apps/omasense.svg",
+    "mkdir -p \"${icon%/*}\" \"$d/applications\"",
+    "cmp -s \"$src/assets/omasense.svg\" \"$icon\" || cp \"$src/assets/omasense.svg\" \"$icon\"",
+    "sh=$(command -v omarchy-shell || echo /usr/share/omarchy/bin/omarchy-shell)",
+    "ipc=\"$sh bfcavaco.omasense\"",
+    "tmp=$(mktemp)",
+    "printf '%s\\n' '[Desktop Entry]' 'Type=Application' 'Name=Omasense' 'GenericName=System Monitor'" +
+      " 'GenericName[pt]=Monitor do sistema' 'Comment=Show the system monitor on the desktop'" +
+      " 'Comment[pt]=Mostra o monitor do sistema no ambiente de trabalho'" +
+      " \"Exec=$ipc show\" \"Icon=$icon\" 'Categories=System;Monitor;' 'Keywords=cpu;gpu;memory;monitor;sensors;'" +
+      " 'Actions=window;hide;' '' '[Desktop Action window]' 'Name=Open window' 'Name[pt]=Abrir janela'" +
+      " \"Exec=$ipc openWindow\" '' '[Desktop Action hide]' 'Name=Hide cards' 'Name[pt]=Esconder cartões'" +
+      " \"Exec=$ipc hide\" > \"$tmp\"",
+    "if cmp -s \"$tmp\" \"$d/applications/omasense.desktop\"; then rm -f \"$tmp\"; else chmod 644 \"$tmp\"; mv \"$tmp\" \"$d/applications/omasense.desktop\"; fi"
+  ].join("\n")
+  Process {
+    running: true
+    command: ["bash", "-c", root.launcherScript, "omasense-launcher",
+      decodeURIComponent(String(Qt.resolvedUrl(".")).replace(/^file:\/\//, "").replace(/\/$/, ""))]
+  }
+
   // The panels stop moving where nobody sees them (DesktopPanel, "nobody
   // looking"). For that they need where the windows are, refreshed when
   // one opens, closes or moves (a resize says nothing; the refresh above
