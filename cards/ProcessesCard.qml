@@ -31,8 +31,12 @@ Card {
   // users of that resource. Names sort A to Z, Z to A on a second click,
   // among the busiest processes.
   property string sortKey: "cpu"
-  // The memory column: room for "10.5% - [1023 MB]".
-  readonly property int memWidth: 130
+  // The memory columns: room for "10.5%" and "[1023 MB]", with a dash
+  // between them.
+  readonly property int memPctWidth: memMetrics.advanceWidth("10.55%") + 1
+  readonly property int memAmountWidth: memMetrics.advanceWidth("[1023 MB]") + 1
+  readonly property int memWidth: memPctWidth + 6 + memMetrics.advanceWidth("-") + 6 + memAmountWidth
+  FontMetrics { id: memMetrics; font.family: Style.fontFamily; font.pixelSize: Style.font.caption + 2 }
   property bool nameDesc: false
   function sortBy(key) {
     if (key === "name" && sortKey === "name") nameDesc = !nameDesc
@@ -114,6 +118,8 @@ Card {
       key: "mem"
       glyph: "\u{F035B}"
       tint: procCard.pal.green
+      // Over both memory columns, the share and the amount.
+      centred: true
       x: parent.width - procCard.memWidth
       width: procCard.memWidth
     }
@@ -124,19 +130,21 @@ Card {
     property string key: ""
     property string glyph: ""
     property bool alignRight: true
+    property bool centred: false
     property color tint: "white"
     readonly property bool active: procCard.sortKey === key
     height: parent ? parent.height : 0
 
-    Row {
-      anchors.verticalCenter: parent.verticalCenter
-      anchors.right: hi.alignRight ? parent.right : undefined
-      anchors.left: hi.alignRight ? undefined : parent.left
-      spacing: 2
-      layoutDirection: hi.alignRight ? Qt.RightToLeft : Qt.LeftToRight
+    // The icon sits at the column's edge, or in its middle when centred;
+    // the arrow goes on its inner side (left of it when centred), so the
+    // icon never moves when the sort changes.
+    Item {
+      anchors.fill: parent
 
       PlainText {
+        id: hiIcon
         anchors.verticalCenter: parent.verticalCenter
+        x: hi.centred ? Math.round((hi.width - width) / 2) : hi.alignRight ? hi.width - width : 0
         text: hi.glyph
         color: hi.tint
         // The size of the cards' own icons (Card.qml).
@@ -146,6 +154,7 @@ Card {
       // Which way the column runs: down for the biggest (or Z) first.
       PlainText {
         anchors.verticalCenter: parent.verticalCenter
+        x: hi.alignRight || hi.centred ? hiIcon.x - width - 2 : hiIcon.x + hiIcon.width + 2
         visible: hi.active
         text: hi.key === "name" && !procCard.nameDesc ? "\u{F0360}" : "\u{F035D}"
         color: hi.tint
@@ -236,15 +245,38 @@ Card {
         font.pixelSize: Style.font.caption + 2
         font.bold: true
       }
-      // Memory, and its share of the machine's RAM.
+      // Share of the machine's RAM, then the amount: "39.2% - [24.6 GB]",
+      // in two columns, each lined up on its right edge.
+      PlainText {
+        id: memPctText
+        anchors.right: memDash.left
+        anchors.rightMargin: 6
+        anchors.verticalCenter: parent.verticalCenter
+        width: procCard.memPctWidth
+        horizontalAlignment: Text.AlignRight
+        elide: Text.ElideNone
+        text: procRow.memPct.toFixed(procRow.memPct < 1 ? 2 : 1) + "%"
+        color: panel.pal.muted
+        font.pixelSize: Style.font.caption + 2
+      }
+      PlainText {
+        id: memDash
+        anchors.right: memText.left
+        anchors.rightMargin: 6
+        anchors.verticalCenter: parent.verticalCenter
+        text: "-"
+        color: panel.pal.muted
+        font.pixelSize: Style.font.caption + 2
+        elide: Text.ElideNone
+      }
       PlainText {
         id: memText
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        width: procCard.memWidth
+        width: procCard.memAmountWidth
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideNone
-        text: procRow.memPct.toFixed(procRow.memPct < 1 ? 2 : 1) + "% - [" + Fmt.bytes(procRow.mem) + "]"
+        text: "[" + Fmt.bytes(procRow.mem) + "]"
         color: panel.pal.muted
         font.pixelSize: Style.font.caption + 2
       }
