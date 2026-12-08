@@ -31,7 +31,9 @@ Card {
   // Column the rows are sorted by: "cpu" (the default), "mem" or "name". The numbers sort biggest first: the card shows the top
   // users of that resource. Names sort A to Z, Z to A on a second click,
   // among the busiest processes.
-  property string sortKey: "cpu"
+  // Kept in the settings (procSort, procSortDesc), so it survives closing
+  // the panel and restarting the shell.
+  readonly property string sortKey: panel.omasense ? panel.omasense.procSort : "cpu"
   // The memory columns: room for "10.5%" and "1023 MB".
   // Measured on the labels' own font, so the widths follow it.
   readonly property int memPctWidth: Math.ceil(memProbe.advanceWidth * 5) + 2
@@ -39,12 +41,14 @@ Card {
   readonly property int memWidth: memPctWidth + 8 + memAmountWidth
   TextMetrics { id: memProbe; font: procHeaderProbe.font; text: "0" }
   PlainText { id: procHeaderProbe; visible: false; text: "0"; font.pixelSize: Style.font.caption + 2 }
-  property bool nameDesc: false
+  readonly property bool nameDesc: panel.omasense ? panel.omasense.procSortDesc : false
+  onSortKeyChanged: syncProcs()
+  onNameDescChanged: syncProcs()
   function sortBy(key) {
-    if (key === "name" && sortKey === "name") nameDesc = !nameDesc
-    else if (key === "name") nameDesc = false
-    sortKey = key
-    syncProcs()
+    if (!panel.omasense) return
+    var desc = key === "name" && sortKey === "name" ? !nameDesc : false
+    if (desc !== nameDesc) panel.omasense.updateSetting("procSortDesc", desc)
+    if (key !== sortKey) panel.omasense.updateSetting("procSort", key)
   }
 
   // A round terminate button on the left of each of the user's own

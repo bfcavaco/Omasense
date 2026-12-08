@@ -76,7 +76,9 @@ and re-read live when edited by hand:
   "blur": true,
   "autostart": true,
   "hidden": [],
-  "updates": true
+  "updates": true,
+  "procSort": "cpu",
+  "procSortDesc": false
 }
 ```
 
@@ -92,6 +94,8 @@ and re-read live when edited by hand:
 | `blur` | frosted glass behind the cards (needs the layer rules above) |
 | `autostart` | `false` starts hidden at login; show it with `omarchy-shell bfcavaco.omasense show` |
 | `updates` | check GitHub for a newer version every 6 hours and offer it on the overview card |
+| `procSort` | what the processes card sorts by: `"cpu"`, `"mem"` or `"name"`; set by clicking its column icons and kept across restarts |
+| `procSortDesc` | with `"name"`, `true` sorts Z to A |
 | `hidden` | cards to leave out: `cpu`, `gpu`, `memory`, `network`, `storage`, `sensors`, `processes`, `services` |
 
 ## Window
