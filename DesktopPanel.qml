@@ -737,14 +737,24 @@ PanelWindow {
           // Opens Omasense as a window: every card in tabs, process table.
           Chip {
             pal: panel.pal
-            text: "\u{F0614}"
+            height: sideChip.height
+            width: height
+            ChipIcon { anchors.fill: parent; kind: "window"; color: parent.tinted ? parent.wash : (panel.pal.text || "white") }
             selected: panel.omasense ? panel.omasense.windowOpen : false
             onClicked: panel.omasense.windowOpen = !panel.omasense.windowOpen
           }
           Chip {
             id: sideChip
             pal: panel.pal
-            text: panel.omasense && panel.omasense.side === "right" ? "\u{F10AA}" : "\u{F10AB}"
+            // Sized like the font icon it replaces, so the row keeps its size.
+            implicitHeight: 26
+            implicitWidth: 26
+            ChipIcon {
+              anchors.fill: parent
+              kind: "side"
+              fillLeft: !!(panel.omasense && panel.omasense.side === "right")
+              color: panel.pal.text || "white"
+            }
             onClicked: panel.omasense.updateSetting("side", panel.omasense.side === "right" ? "left" : "right")
           }
           // Opens the settings under the buttons: a chevron pointing down,
