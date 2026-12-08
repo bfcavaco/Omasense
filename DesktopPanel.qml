@@ -770,7 +770,6 @@ PanelWindow {
             ChipIcon {
               anchors.fill: parent
               kind: "chevron"
-              lift: 1
               color: settingsChip.tinted ? settingsChip.wash : (panel.pal.text || "white")
               // Turning a whole canvas half round lands every pixel on a
               // pixel, so pointing up it is as exact as pointing down.
