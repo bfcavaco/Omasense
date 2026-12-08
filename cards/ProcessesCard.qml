@@ -220,6 +220,10 @@ Card {
         Chip {
           id: cancelChip
           height: promptButtons.chipHeight
+          // Capitals centred on their ink, one size down so they sit
+          // with even room above and below.
+          inkCentred: true
+          pixelSize: Style.font.caption + 1
           pal: panel.pal
           text: strings.t("proc.cancel").toUpperCase()
           onClicked: procCard.cancelKill()
@@ -227,6 +231,10 @@ Card {
         Chip {
           id: termChip
           height: promptButtons.chipHeight
+          // Capitals centred on their ink, one size down so they sit
+          // with even room above and below.
+          inkCentred: true
+          pixelSize: Style.font.caption + 1
           pal: panel.pal
           tint: panel.pal.red
           text: "\u{F01B4} " + strings.t("proc.terminate").toUpperCase()
