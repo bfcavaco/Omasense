@@ -634,8 +634,24 @@ PanelWindow {
           pal: panel.pal
           // Red, see-through, the cross in bold; stronger while it asks.
           tint: asking ? panel.pal.bad : panel.pal.red
-          // md-close-thick: a cross with weight, like the icons beside it.
-          text: asking ? strings.t("close.confirm") : "\u{F1398}"
+          // The cross is drawn, not a font glyph: a glyph's hinting and
+          // antialiasing leave its ink a little lopsided at this size, and
+          // two bars rotated about the chip's centre sit dead centre.
+          text: asking ? strings.t("close.confirm") : ""
+          width: asking ? implicitWidth : height
+          Repeater {
+            model: closeChip.asking ? [] : [45, -45]
+            Rectangle {
+              required property var modelData
+              anchors.centerIn: parent
+              width: Math.round(closeChip.height * 0.42)
+              height: 2.5
+              radius: 1.25
+              rotation: modelData
+              antialiasing: true
+              color: closeChip.wash
+            }
+          }
           onClicked: {
             if (!asking) { asking = true; closeTimer.restart(); return }
             asking = false
