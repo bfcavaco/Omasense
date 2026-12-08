@@ -790,6 +790,10 @@ PanelWindow {
             tint: asking ? panel.pal.bad : panel.pal.red
             // The cross is drawn (ChipIcon), not a font glyph.
             text: asking ? strings.t("close.confirm").toUpperCase() : ""
+            inkCentred: true
+            // Capitals 10 px tall: an even height, which centres in the
+            // 26 px chip (9 px left a pixel over on one side).
+            pixelSize: Style.font.caption + 3
             // As big as the buttons beside the version (an empty label is
             // shorter than an icon's line).
             height: sideChip.height

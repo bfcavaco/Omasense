@@ -20,7 +20,14 @@ Rectangle {
   // Whole pixels: a text line can be a fraction of a pixel tall, and a
   // chip that size puts every chip after it in a row off the pixel grid, so
   // what is drawn inside it can no longer sit exactly in its middle.
-  implicitWidth: iconOnly ? implicitHeight : Math.ceil(label.implicitWidth) + 16
+  // Words centred on their ink rather than their line box (which keeps
+  // room for descenders, so capitals sat high): for a chip of capitals.
+  property bool inkCentred: false
+  property int pixelSize: Style.font.caption + 2
+  readonly property bool byInk: iconOnly || inkCentred
+  implicitWidth: iconOnly ? implicitHeight
+    : inkCentred ? Math.ceil(ink.tightBoundingRect.width) + 26
+    : Math.ceil(label.implicitWidth) + 16
   implicitHeight: Math.ceil(label.implicitHeight) + 8
   radius: height / 2
   color: tinted ? Qt.alpha(wash, mouse.containsMouse ? 0.42 : 0.24)
@@ -42,13 +49,13 @@ Rectangle {
 
   PlainText {
     id: label
-    anchors.horizontalCenter: chip.iconOnly ? undefined : parent.horizontalCenter
-    anchors.verticalCenter: chip.iconOnly ? undefined : parent.verticalCenter
-    x: chip.iconOnly ? Math.round(chip.width / 2 - (ink.tightBoundingRect.x + ink.tightBoundingRect.width / 2)) : 0
-    y: chip.iconOnly ? Math.round(chip.height / 2 - (baselineOffset + ink.tightBoundingRect.y + ink.tightBoundingRect.height / 2)) : 0
+    anchors.horizontalCenter: chip.byInk ? undefined : parent.horizontalCenter
+    anchors.verticalCenter: chip.byInk ? undefined : parent.verticalCenter
+    x: chip.byInk ? Math.round(chip.width / 2 - (ink.tightBoundingRect.x + ink.tightBoundingRect.width / 2)) : 0
+    y: chip.byInk ? Math.round(chip.height / 2 - (baselineOffset + ink.tightBoundingRect.y + ink.tightBoundingRect.height / 2)) : 0
     text: chip.text
     color: chip.tinted ? chip.wash : (chip.pal.text || "white")
-    font.pixelSize: Style.font.caption + 2
+    font.pixelSize: chip.pixelSize
     font.bold: chip.tinted
     elide: Text.ElideNone
   }
