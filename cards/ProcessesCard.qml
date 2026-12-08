@@ -133,73 +133,101 @@ Card {
 
   // Column headings: an icon for what each column holds, clicked to sort
   // by it. Each icon is the one, in the size and colour, of the card that
-  // shows that resource; the column in use gets an arrow.
+  // shows that resource; the column in use gets an arrow. A question to
+  // terminate a process, or what came of it, slides in over them, quick
+  // and eased, and the headings slide away.
+  readonly property bool prompting: !!confirm || status !== ""
+  property real promptShown: prompting ? 1 : 0
+  Behavior on promptShown { NumberAnimation { duration: panel.dur(procCard.prompting ? 200 : 150); easing.type: Easing.OutCubic } }
+  // What the prompt says, kept while it slides away.
+  property var shownConfirm: null
+  property string shownStatus: ""
+  property bool shownBad: false
+  onConfirmChanged: if (confirm) { shownConfirm = confirm; shownStatus = "" } else if (status === "") shownStatus = ""
+  onStatusChanged: if (status !== "") { shownConfirm = null; shownStatus = status; shownBad = statusBad }
+
   Item {
     id: procHeader
     width: parent.width
     height: procList.rowHeight - 2
     readonly property real cpuRight: width - procCard.memWidth - 8
+    readonly property real slide: 28
 
-    visible: !procCard.confirm && !procCard.status
-    HeaderIcon {
-      key: "name"
-      glyph: "\u{F0614}"
-      tint: procCard.accent
-      alignRight: false
-      x: procCard.lead
-      width: parent.width * 0.33 - procCard.lead
-    }
-    HeaderIcon {
-      key: "cpu"
-      glyph: "\u{F0EE0}"
-      tint: procCard.pal.blue
-      x: parent.width * 0.33 + 8
-      width: procHeader.cpuRight - x
-    }
-    HeaderIcon {
-      key: "mem"
-      glyph: "\u{F035B}"
-      tint: procCard.pal.green
-      // Over both memory columns, the share and the amount.
-      centred: true
-      x: parent.width - procCard.memWidth
-      width: procCard.memWidth
-    }
-  }
+    Item {
+      id: headIcons
+      width: parent.width
+      height: parent.height
+      x: -procHeader.slide * procCard.promptShown
+      opacity: 1 - procCard.promptShown
+      visible: opacity > 0
 
-  // The question, or what came of it, in the heading's place.
-  Item {
-    id: procPrompt
-    visible: !procHeader.visible
-    width: parent.width
-    height: procHeader.height
-
-    PlainText {
-      anchors.left: parent.left
-      anchors.right: procCard.confirm ? promptButtons.left : parent.right
-      anchors.rightMargin: 8
-      anchors.verticalCenter: parent.verticalCenter
-      text: procCard.confirm ? strings.t("proc.confirmTermShort").arg(procCard.confirm.name) : procCard.status
-      color: procCard.confirm ? panel.pal.text : procCard.statusBad ? panel.pal.bad : panel.pal.muted
-      font.pixelSize: Style.font.caption + 2
-      font.bold: !!procCard.confirm
-    }
-    Row {
-      id: promptButtons
-      visible: !!procCard.confirm
-      anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
-      spacing: 6
-      Chip {
-        pal: panel.pal
-        text: strings.t("proc.cancel")
-        onClicked: procCard.cancelKill()
+      HeaderIcon {
+        key: "name"
+        glyph: "\u{F0614}"
+        tint: procCard.accent
+        alignRight: false
+        x: procCard.lead
+        width: parent.width * 0.33 - procCard.lead
       }
-      Chip {
-        pal: panel.pal
-        tint: panel.pal.red
-        text: "\u{F01B4} " + strings.t("proc.terminate")
-        onClicked: procCard.sendKill()
+      HeaderIcon {
+        key: "cpu"
+        glyph: "\u{F0EE0}"
+        tint: procCard.pal.blue
+        x: parent.width * 0.33 + 8
+        width: procHeader.cpuRight - x
+      }
+      HeaderIcon {
+        key: "mem"
+        glyph: "\u{F035B}"
+        tint: procCard.pal.green
+        // Over both memory columns, the share and the amount.
+        centred: true
+        x: parent.width - procCard.memWidth
+        width: procCard.memWidth
+      }
+    }
+
+    Item {
+      id: procPrompt
+      width: parent.width
+      height: parent.height
+      x: procHeader.slide * (1 - procCard.promptShown)
+      opacity: procCard.promptShown
+      visible: opacity > 0
+
+      PlainText {
+        anchors.left: parent.left
+        anchors.right: procCard.shownConfirm ? promptButtons.left : parent.right
+        anchors.rightMargin: 8
+        anchors.verticalCenter: parent.verticalCenter
+        text: procCard.shownConfirm ? strings.t("proc.confirmTermShort").arg(procCard.shownConfirm.name) : procCard.shownStatus
+        color: procCard.shownConfirm ? panel.pal.text : procCard.shownBad ? panel.pal.bad : panel.pal.muted
+        font.pixelSize: Style.font.caption + 2
+        font.bold: !!procCard.shownConfirm
+      }
+      // Both buttons the same height, their labels in capitals.
+      Row {
+        id: promptButtons
+        visible: !!procCard.shownConfirm
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 6
+        readonly property real chipHeight: Math.max(cancelChip.implicitHeight, termChip.implicitHeight)
+        Chip {
+          id: cancelChip
+          height: promptButtons.chipHeight
+          pal: panel.pal
+          text: strings.t("proc.cancel").toUpperCase()
+          onClicked: procCard.cancelKill()
+        }
+        Chip {
+          id: termChip
+          height: promptButtons.chipHeight
+          pal: panel.pal
+          tint: panel.pal.red
+          text: "\u{F01B4} " + strings.t("proc.terminate").toUpperCase()
+          onClicked: procCard.sendKill()
+        }
       }
     }
   }
