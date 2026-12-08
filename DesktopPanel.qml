@@ -638,6 +638,9 @@ PanelWindow {
           // antialiasing leave its ink a little lopsided at this size, and
           // two bars rotated about the chip's centre sit dead centre.
           text: asking ? strings.t("close.confirm") : ""
+          // As big as the buttons beside the version (an empty label is
+          // shorter than an icon's line).
+          height: settingsChip.height
           width: asking ? implicitWidth : height
           Repeater {
             model: closeChip.asking ? [] : [45, -45]
@@ -792,6 +795,7 @@ PanelWindow {
             onClicked: panel.omasense.updateSetting("side", panel.omasense.side === "right" ? "left" : "right")
           }
           Chip {
+            id: settingsChip
             pal: panel.pal
             text: "\u{F0493}"
             selected: panel.settingsOpen
