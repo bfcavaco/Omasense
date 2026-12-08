@@ -802,8 +802,10 @@ PanelWindow {
               anchors.fill: parent
               visible: !closeChip.asking
               kind: "close"
-              // Bold, as asked for the close button.
+              // Bold, and smaller than the other icons so it does not crowd
+              // the red disc.
               stroke: 3
+              size: 0.135
               color: closeChip.wash
             }
             onClicked: {
