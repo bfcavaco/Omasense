@@ -167,7 +167,9 @@ PanelWindow {
   // In the fill layout the surface keeps the height the screen leaves
   // free: a card that unfolds (the settings) takes its room from the charts
   // frame by frame, instead of resizing the whole surface on every frame.
-  implicitHeight: Math.max(60, fill ? availableHeight : 0, colA.implicitHeight, colB.implicitHeight)
+  // When the charts have no height left to give, the open settings push
+  // the last card off the bottom of the screen rather than growing it.
+  implicitHeight: fill ? Math.max(60, availableHeight) : Math.max(60, colA.implicitHeight, colB.implicitHeight)
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
@@ -585,7 +587,9 @@ PanelWindow {
             PlainText {
               id: deskNumber
               anchors.horizontalCenter: parent.horizontalCenter
-              y: Math.round(deskScreen.height / 2 - deskInk.tightBoundingRect.y - deskInk.tightBoundingRect.height / 2) - baselineOffset
+              // The glyph renders a pixel below where its metrics put it
+              // (measured on the drawn card), hence the - 1.
+              y: Math.round(deskScreen.height / 2 - deskInk.tightBoundingRect.y - deskInk.tightBoundingRect.height / 2) - baselineOffset - 1
               text: deskMonitor.slot === 10 ? "0" : String(deskMonitor.slot)
               color: panel.pal.accent
               font.pixelSize: Math.round(deskScreen.height * 0.62)
