@@ -758,6 +758,8 @@ PanelWindow {
             onClicked: panel.settingsOpen = !panel.settingsOpen
             Item {
               anchors.centerIn: parent
+              // On screen the rotated bars land a pixel left of centre.
+              anchors.horizontalCenterOffset: 1
               width: 1
               height: 1
               rotation: panel.settingsOpen ? 180 : 0
@@ -810,6 +812,8 @@ PanelWindow {
               Rectangle {
                 required property var modelData
                 anchors.centerIn: parent
+                // On screen the rotated bars land a pixel left of centre.
+                anchors.horizontalCenterOffset: 1
                 width: Math.round(closeChip.height * 0.42)
                 height: 2.5
                 radius: 1.25
