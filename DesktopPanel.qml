@@ -750,6 +750,29 @@ PanelWindow {
             selected: panel.settingsOpen
             onClicked: panel.settingsOpen = !panel.settingsOpen
           }
+          // Closes Omasense on every screen, after a second click to
+          // confirm: the first turns it into a warning that asks, and it
+          // goes back to the plain button if nothing follows in 4 seconds.
+          // `omarchy-shell bfcavaco.omasense show` (or the next shell
+          // start, with autostart on) brings it back.
+          Chip {
+            id: closeChip
+            property bool asking: false
+            pal: panel.pal
+            tint: asking ? panel.pal.warn : "transparent"
+            text: asking ? strings.t("close.confirm") : "\u{F0156}"
+            onClicked: {
+              if (!asking) { asking = true; closeTimer.restart(); return }
+              asking = false
+              closeTimer.stop()
+              panel.omasense.shown = false
+            }
+            Timer {
+              id: closeTimer
+              interval: 4000
+              onTriggered: closeChip.asking = false
+            }
+          }
         }
       }
 

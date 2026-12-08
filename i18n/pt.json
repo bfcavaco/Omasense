@@ -101,5 +101,6 @@
   "set.thisScreen": "%1 (este)",
   "read": "Leitura",
   "write": "Escrita",
-  "set.thisTile": "este"
+  "set.thisTile": "este",
+  "close.confirm": "Fechar?"
 }

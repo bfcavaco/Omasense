@@ -101,5 +101,6 @@
   "set.thisScreen": "%1 (this one)",
   "read": "Read",
   "write": "Write",
-  "set.thisTile": "this one"
+  "set.thisTile": "this one",
+  "close.confirm": "Close?"
 }
