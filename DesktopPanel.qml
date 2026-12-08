@@ -640,7 +640,7 @@ PanelWindow {
           text: asking ? strings.t("close.confirm") : ""
           // As big as the buttons beside the version (an empty label is
           // shorter than an icon's line).
-          height: settingsChip.height
+          height: sideChip.height
           width: asking ? implicitWidth : height
           Repeater {
             model: closeChip.asking ? [] : [45, -45]
@@ -790,16 +790,43 @@ PanelWindow {
             onClicked: panel.omasense.windowOpen = !panel.omasense.windowOpen
           }
           Chip {
+            id: sideChip
             pal: panel.pal
             text: panel.omasense && panel.omasense.side === "right" ? "\u{F10AA}" : "\u{F10AB}"
             onClicked: panel.omasense.updateSetting("side", panel.omasense.side === "right" ? "left" : "right")
           }
+          // Opens the settings under the buttons: a chevron pointing down,
+          // turning to point up while they are open. Drawn rather than a
+          // font glyph, so it sits dead centre (see the close button).
           Chip {
             id: settingsChip
             pal: panel.pal
-            text: "\u{F0493}"
             selected: panel.settingsOpen
+            height: sideChip.height
+            width: height
             onClicked: panel.settingsOpen = !panel.settingsOpen
+            Item {
+              anchors.centerIn: parent
+              width: 1
+              height: 1
+              rotation: panel.settingsOpen ? 180 : 0
+              Behavior on rotation { NumberAnimation { duration: panel.dur(220); easing.type: Easing.OutCubic } }
+              Repeater {
+                model: [-1, 1]
+                Rectangle {
+                  required property var modelData
+                  readonly property real len: Math.round(settingsChip.height * 0.32)
+                  x: 0.5 + modelData * len * 0.3536 - width / 2
+                  y: 0.5 - height / 2
+                  width: len
+                  height: 2.5
+                  radius: 1.25
+                  rotation: modelData * -45
+                  antialiasing: true
+                  color: settingsChip.tinted ? settingsChip.wash : (panel.pal.text || "white")
+                }
+              }
+            }
           }
         }
       }
