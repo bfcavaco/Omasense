@@ -31,8 +31,8 @@ Card {
   // users of that resource. Names sort A to Z, Z to A on a second click,
   // among the busiest processes.
   property string sortKey: "cpu"
-  // The memory column: room for "1023 MB / 10.5%".
-  readonly property int memWidth: 116
+  // The memory column: room for "10.5% - [1023 MB]".
+  readonly property int memWidth: 130
   property bool nameDesc: false
   function sortBy(key) {
     if (key === "name" && sortKey === "name") nameDesc = !nameDesc
@@ -244,7 +244,7 @@ Card {
         width: procCard.memWidth
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideNone
-        text: Fmt.bytes(procRow.mem) + " / " + procRow.memPct.toFixed(procRow.memPct < 1 ? 2 : 1) + "%"
+        text: procRow.memPct.toFixed(procRow.memPct < 1 ? 2 : 1) + "% - [" + Fmt.bytes(procRow.mem) + "]"
         color: panel.pal.muted
         font.pixelSize: Style.font.caption + 2
       }
