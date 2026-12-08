@@ -656,7 +656,20 @@ PanelWindow {
       // is in the settings.
       Item {
         width: parent.width
-        height: buttons.implicitHeight + clockRow.shownHeight
+        // As tall as the buttons, or as the clock and version stacked on
+        // the left when the clock shows, measured from the top of the
+        // clock's digits: that ink then sits on the card's inner edge (or
+        // a row's spacing below the block above), like the host name.
+        readonly property real leftFull: versionText.baselineOffset + 2 + clockTime.implicitHeight
+          - (clockTime.baselineOffset + clockInk.tightBoundingRect.y)
+        height: Math.round(buttons.implicitHeight
+          + Math.max(0, leftFull - buttons.implicitHeight) * clockRow.fold)
+
+        TextMetrics {
+          id: clockInk
+          font: clockTime.font
+          text: "0123456789:"
+        }
 
         // The date and time above the version while no bar holds space on
         // this screen (the bar hidden or set to hide itself), when nothing
@@ -664,7 +677,6 @@ PanelWindow {
         Row {
           id: clockRow
           readonly property bool shown: panel.reserved[1] === 0 && panel.reserved[3] === 0
-          readonly property real shownHeight: Math.round((clockTime.implicitHeight + 2) * fold)
           property real fold: shown ? 1 : 0
           Behavior on fold { NumberAnimation { duration: panel.dur(200); easing.type: Easing.OutCubic } }
           property date now: new Date()
