@@ -91,3 +91,36 @@ function loadColor(p, ok, warn, bad) {
   if (p >= 60) return warn
   return ok
 }
+
+// Whether the rectangles [x, y, w, h] together cover the box (x, y, w, h)
+// whole: the desktop panel stops moving when windows hide all of it. The
+// box is cut into vertical strips at every rectangle edge, and each strip
+// must be filled top to bottom by the rectangles that span it.
+function covers(rects, x, y, w, h) {
+  if (!(w > 0) || !(h > 0)) return true
+  var xs = [x, x + w]
+  var i
+  for (i = 0; i < rects.length; i++) {
+    var r = rects[i]
+    if (r[0] > x && r[0] < x + w) xs.push(r[0])
+    if (r[0] + r[2] > x && r[0] + r[2] < x + w) xs.push(r[0] + r[2])
+  }
+  xs.sort(function(a, b) { return a - b })
+  for (var s = 0; s + 1 < xs.length; s++) {
+    var a = xs[s], b = xs[s + 1]
+    if (b - a <= 0) continue
+    var spans = []
+    for (i = 0; i < rects.length; i++) {
+      var q = rects[i]
+      if (q[0] <= a && q[0] + q[2] >= b) spans.push([q[1], q[1] + q[3]])
+    }
+    spans.sort(function(p, n) { return p[0] - n[0] })
+    var reach = y
+    for (i = 0; i < spans.length && reach < y + h; i++) {
+      if (spans[i][0] > reach) return false
+      if (spans[i][1] > reach) reach = spans[i][1]
+    }
+    if (reach < y + h) return false
+  }
+  return true
+}

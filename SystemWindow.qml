@@ -21,6 +21,8 @@ FloatingWindow {
   readonly property var pal: omasense ? omasense.pal : ({})
   readonly property bool ready: s !== null
   readonly property bool animate: omasense ? omasense.animate : true
+  // The desktop panel stops where nobody sees it; the window never does.
+  readonly property bool moving: animate
   readonly property int glideMs: !animate ? 0 : omasense ? omasense.interval * 1000 + 150 : 5150
   readonly property int slideMs: !animate ? 0 : omasense ? omasense.interval * 1000 + 40 : 5040
   function dur(ms) { return animate ? Style.duration(ms) : 0 }

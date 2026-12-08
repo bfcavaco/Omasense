@@ -421,7 +421,43 @@ Item {
     running: true
     repeat: true
     triggeredOnStart: true
-    onTriggered: Hyprland.refreshMonitors()
+    onTriggered: { Hyprland.refreshMonitors(); Hyprland.refreshToplevels() }
+  }
+
+  // The panels stop moving where nobody sees them (DesktopPanel, "nobody
+  // looking"). For that they need where the windows are, refreshed when
+  // one opens, closes or moves (a resize says nothing; the refresh above
+  // catches it), and whether the Omaspaces overview is open: its layers
+  // ("bfcavaco-omaspaces", one per monitor, or the one the native overview
+  // announces) open and close as it does.
+  property int overviewLayers: 0
+  readonly property bool overviewOpen: overviewLayers > 0
+  readonly property var windowEvents: ["openwindow", "closewindow", "movewindowv2", "changefloatingmode",
+    "fullscreen", "workspacev2", "activewindowv2", "togglegroup", "moveintogroup", "moveoutofgroup", "pin", "minimized"]
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event.name === "openlayer" || event.name === "closelayer") {
+        if (String(event.data).trim() !== "bfcavaco-omaspaces") return
+        if (event.name === "openlayer") root.overviewLayers++
+        else root.overviewLayers = Math.max(0, root.overviewLayers - 1)
+      } else if (event.name === "omaspaces") {
+        if (String(event.data).trim() === "closed") root.overviewLayers = 0
+      } else if (root.windowEvents.indexOf(event.name) !== -1) {
+        windowRefresh.restart()
+      }
+    }
+  }
+  Timer {
+    id: windowRefresh
+    interval: 60
+    onTriggered: Hyprland.refreshToplevels()
+  }
+  // A close that never arrived leaves the cards still for ten minutes at most.
+  Timer {
+    interval: 10 * 60 * 1000
+    running: root.overviewOpen
+    onTriggered: root.overviewLayers = 0
   }
 
   // ------------------------------------------------------------------ window

@@ -80,13 +80,22 @@ Item {
     return pts
   }
 
-  onRevisionChanged: {
+  // The slide restarts with every sample. A slideMs of 0 (animations off, or
+  // the desktop panel paused while nobody sees it) leaves the strip at the
+  // end of its step, so it moves one step per sample; when it comes back,
+  // the strip picks up where it would have been had it never stopped.
+  property double sampledAt: 0
+  function slideFrom(elapsed) {
     slide.stop()
-    track.x = 0
-    slide.duration = slideMs > 0 ? Style.duration(Math.max(120, slideMs)) : 0
-    if (slide.duration > 0) slide.start()
-    else track.x = -step
+    var full = slideMs > 0 ? Style.duration(Math.max(120, slideMs)) : 0
+    var left = full - elapsed
+    if (full <= 0 || left < 16) { track.x = -step; return }
+    track.x = -step * elapsed / full
+    slide.duration = left
+    slide.start()
   }
+  onRevisionChanged: { sampledAt = Date.now(); slideFrom(0) }
+  onSlideMsChanged: slideFrom(Math.max(0, Date.now() - sampledAt))
 
   // Quiet grid: three hairlines.
   Repeater {
@@ -110,7 +119,8 @@ Item {
       id: slide
       running: false
       to: -chart.step
-      // Constant speed over the whole interval: the strip never stops.
+      // Constant speed over the whole interval: the strip never stops
+      // while it can be seen.
       easing.type: Easing.Linear
     }
 

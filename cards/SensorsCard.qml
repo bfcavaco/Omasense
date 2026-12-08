@@ -135,7 +135,7 @@ Card {
             // A turn a second per 1000 RPM, following the gliding reading
             // so speed changes ease in.
             FrameAnimation {
-              running: panel.animate && fanRow.rpmShown > 0 && fanIcon.visible
+              running: panel.moving && fanRow.rpmShown > 0 && fanIcon.visible
               onTriggered: fanTurn.angle = (fanTurn.angle + 360 * fanRow.rpmShown / 1000 * frameTime) % 360
             }
           }

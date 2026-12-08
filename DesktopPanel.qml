@@ -179,8 +179,49 @@ PanelWindow {
   function cardOn(key) { return omasense ? omasense.cardShown(key) : true }
   // Every card but the overview, which holds these settings.
   readonly property var cardKeys: ["cpu", "gpu", "memory", "network", "storage", "sensors", "processes", "services"]
-  readonly property int glideMs: !animate ? 0 : omasense ? omasense.interval * 1000 + 150 : 5150
-  readonly property int slideMs: !animate ? 0 : omasense ? omasense.interval * 1000 + 40 : 5040
+  readonly property int glideMs: !moving ? 0 : omasense ? omasense.interval * 1000 + 150 : 5150
+  readonly property int slideMs: !moving ? 0 : omasense ? omasense.interval * 1000 + 40 : 5040
+
+  // ------------------------------------------------------ nobody looking
+  //
+  // The strip, the gliding values and the fan keep the panel drawing a new
+  // full-screen frame 60 times a second, and Hyprland composing (and
+  // blurring) it. Where nobody sees the cards they stop: under windows,
+  // under a full-screen window, on a monitor that is off, and while the
+  // Omaspaces overview is open (its zoom draws every desktop, and is
+  // smoother without the panels repainting). Values still change once per
+  // sample; the strip picks up where it would be when the cards show again.
+  readonly property bool moving: animate && !paused
+  readonly property bool paused: !visible || covered
+    || (omasense ? omasense.overviewOpen : false)
+    || (hyprMonitor && hyprMonitor.lastIpcObject ? hyprMonitor.lastIpcObject.dpmsStatus === false : false)
+  // Windows of the desktop on show, from Hyprland's window records (the
+  // Service refreshes them when windows open, close or move). Settled a
+  // moment after the last change, so a refresh landing one window at a
+  // time never flickers the cards between moving and still.
+  readonly property bool coveredNow: {
+    var ws = hyprMonitor ? hyprMonitor.activeWorkspace : null
+    var mon = hyprMonitor ? hyprMonitor.lastIpcObject : null
+    if (!ws || !mon || mon.x === undefined) return false
+    if (ws.hasFullscreen) return true
+    var list = ws.toplevels ? ws.toplevels.values : []
+    var rects = []
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i].lastIpcObject
+      if (!o || !o.at || !o.size || o.hidden || o.mapped === false) continue
+      rects.push([o.at[0], o.at[1], o.size[0], o.size[1]])
+    }
+    // A couple of pixels in, for borders and rounded corners.
+    return Fmt.covers(rects, mon.x + sideX + 2, mon.y + reserved[1] + edge + 2,
+      implicitWidth - 4, implicitHeight - 4)
+  }
+  property bool covered: false
+  onCoveredNowChanged: coverTimer.restart()
+  Timer {
+    id: coverTimer
+    interval: 120
+    onTriggered: panel.covered = panel.coveredNow
+  }
   // Every duration in the panel, so the animations setting stops them all.
   function dur(ms) { return animate ? Style.duration(ms) : 0 }
 
