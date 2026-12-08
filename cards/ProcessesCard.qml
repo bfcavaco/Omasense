@@ -31,12 +31,13 @@ Card {
   // users of that resource. Names sort A to Z, Z to A on a second click,
   // among the busiest processes.
   property string sortKey: "cpu"
-  // The memory columns: room for "10.5%" and "[1023 MB]", with a dash
-  // between them.
-  readonly property int memPctWidth: memMetrics.advanceWidth("10.55%") + 1
-  readonly property int memAmountWidth: memMetrics.advanceWidth("[1023 MB]") + 1
-  readonly property int memWidth: memPctWidth + 6 + memMetrics.advanceWidth("-") + 6 + memAmountWidth
-  FontMetrics { id: memMetrics; font.family: Style.fontFamily; font.pixelSize: Style.font.caption + 2 }
+  // The memory columns: room for "10.5%" and "1023 MB".
+  // Measured on the labels' own font, so the widths follow it.
+  readonly property int memPctWidth: Math.ceil(memProbe.advanceWidth * 5) + 2
+  readonly property int memAmountWidth: Math.ceil(memProbe.advanceWidth * 7) + 1
+  readonly property int memWidth: memPctWidth + 8 + memAmountWidth
+  TextMetrics { id: memProbe; font: procHeaderProbe.font; text: "0" }
+  PlainText { id: procHeaderProbe; visible: false; text: "0"; font.pixelSize: Style.font.caption + 2 }
   property bool nameDesc: false
   function sortBy(key) {
     if (key === "name" && sortKey === "name") nameDesc = !nameDesc
@@ -245,12 +246,12 @@ Card {
         font.pixelSize: Style.font.caption + 2
         font.bold: true
       }
-      // Share of the machine's RAM, then the amount: "39.2% - [24.6 GB]",
-      // in two columns, each lined up on its right edge.
+      // Share of the machine's RAM, then the amount, in two columns,
+      // each lined up on its right edge.
       PlainText {
         id: memPctText
-        anchors.right: memDash.left
-        anchors.rightMargin: 6
+        anchors.right: memText.left
+        anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         width: procCard.memPctWidth
         horizontalAlignment: Text.AlignRight
@@ -260,23 +261,13 @@ Card {
         font.pixelSize: Style.font.caption + 2
       }
       PlainText {
-        id: memDash
-        anchors.right: memText.left
-        anchors.rightMargin: 6
-        anchors.verticalCenter: parent.verticalCenter
-        text: "-"
-        color: panel.pal.muted
-        font.pixelSize: Style.font.caption + 2
-        elide: Text.ElideNone
-      }
-      PlainText {
         id: memText
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         width: procCard.memAmountWidth
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideNone
-        text: "[" + Fmt.bytes(procRow.mem) + "]"
+        text: Fmt.bytes(procRow.mem)
         color: panel.pal.muted
         font.pixelSize: Style.font.caption + 2
       }
