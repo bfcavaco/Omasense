@@ -37,9 +37,7 @@ Card {
       width: panel.ringSize || 88; height: width
       anchors.verticalCenter: parent.verticalCenter
       value: memCard.m && memCard.m.total ? memCard.m.used / memCard.m.total * 100 : 0
-      okColor: panel.pal.green
-      warnColor: panel.pal.warn
-      badColor: panel.pal.bad
+      color: panel.pal.green
       textColor: panel.pal.bright
       captionColor: panel.pal.muted
       trackColor: panel.pal.faint

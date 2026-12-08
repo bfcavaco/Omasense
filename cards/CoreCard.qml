@@ -34,9 +34,7 @@ Card {
       glideMs: panel.glideMs
       thickness: Math.max(6, Math.round(width * 0.07))
       value: core.load
-      okColor: core.tint
-      warnColor: panel.pal.warn
-      badColor: panel.pal.bad
+      color: core.tint
       textColor: panel.pal.bright
       captionColor: panel.pal.muted
       trackColor: panel.pal.faint

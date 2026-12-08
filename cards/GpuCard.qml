@@ -37,9 +37,7 @@ Card {
       width: panel.ringSize || 88; height: width
       anchors.verticalCenter: parent.verticalCenter
       value: gpuCard.g && gpuCard.g.util !== null ? gpuCard.g.util : 0
-      okColor: panel.pal.magenta
-      warnColor: panel.pal.warn
-      badColor: panel.pal.bad
+      color: panel.pal.magenta
       textColor: panel.pal.bright
       captionColor: panel.pal.muted
       trackColor: panel.pal.faint
