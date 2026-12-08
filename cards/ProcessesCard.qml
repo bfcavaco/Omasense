@@ -27,11 +27,12 @@ Card {
   readonly property int rowHeight: procList.rowHeight
   ListModel { id: procModel }
 
-  // Column the rows are sorted by: "cpu" (the default), "mem", "memPct"
-  // or "name". The numbers sort biggest first: the card shows the top
+  // Column the rows are sorted by: "cpu" (the default), "mem" or "name". The numbers sort biggest first: the card shows the top
   // users of that resource. Names sort A to Z, Z to A on a second click,
   // among the busiest processes.
   property string sortKey: "cpu"
+  // The memory column: room for "1023 MB / 10.5%".
+  readonly property int memWidth: 116
   property bool nameDesc: false
   function sortBy(key) {
     if (key === "name" && sortKey === "name") nameDesc = !nameDesc
@@ -43,7 +44,7 @@ Card {
   function sortedTop() {
     if (!panel.s) return []
     var procs = panel.s.procs
-    var byMem = sortKey === "mem" || sortKey === "memPct"
+    var byMem = sortKey === "mem"
     var top = (byMem && procs.topMem && procs.topMem.length ? procs.topMem : procs.top).slice(0, panel.procRows)
     if (sortKey === "name") {
       var dir = nameDesc ? -1 : 1
@@ -92,7 +93,7 @@ Card {
     id: procHeader
     width: parent.width
     height: procList.rowHeight - 2
-    readonly property real cpuRight: width - 44 - 8 - 64 - 8
+    readonly property real cpuRight: width - procCard.memWidth - 8
 
     HeaderIcon {
       key: "name"
@@ -113,15 +114,8 @@ Card {
       key: "mem"
       glyph: "\u{F035B}"
       tint: procCard.pal.green
-      x: parent.width - 44 - 8 - 64
-      width: 64
-    }
-    HeaderIcon {
-      key: "memPct"
-      glyph: "\u{F1A05}"
-      tint: procCard.pal.green
-      x: parent.width - 44
-      width: 44
+      x: parent.width - procCard.memWidth
+      width: procCard.memWidth
     }
   }
 
@@ -242,26 +236,15 @@ Card {
         font.pixelSize: Style.font.caption + 2
         font.bold: true
       }
+      // Memory, and its share of the machine's RAM.
       PlainText {
         id: memText
-        anchors.right: memPctText.left
-        anchors.rightMargin: 8
-        anchors.verticalCenter: parent.verticalCenter
-        width: 64
-        horizontalAlignment: Text.AlignRight
-        text: Fmt.bytes(procRow.mem)
-        color: panel.pal.muted
-        font.pixelSize: Style.font.caption + 2
-      }
-      // Share of the machine's RAM.
-      PlainText {
-        id: memPctText
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        width: 44
+        width: procCard.memWidth
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideNone
-        text: procRow.memPct.toFixed(procRow.memPct < 1 ? 2 : 1) + "%"
+        text: Fmt.bytes(procRow.mem) + " / " + procRow.memPct.toFixed(procRow.memPct < 1 ? 2 : 1) + "%"
         color: panel.pal.muted
         font.pixelSize: Style.font.caption + 2
       }
