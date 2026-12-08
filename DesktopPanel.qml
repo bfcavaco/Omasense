@@ -805,7 +805,7 @@ PanelWindow {
               // Bold, and smaller than the other icons so it does not crowd
               // the red disc.
               stroke: 3
-              size: 0.135
+              size: 0.1
               color: closeChip.wash
             }
             onClicked: {
