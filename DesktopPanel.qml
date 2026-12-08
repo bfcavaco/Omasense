@@ -802,6 +802,8 @@ PanelWindow {
               anchors.fill: parent
               visible: !closeChip.asking
               kind: "close"
+              // Bold, as asked for the close button.
+              stroke: 3
               color: closeChip.wash
             }
             onClicked: {
