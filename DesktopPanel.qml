@@ -179,6 +179,12 @@ PanelWindow {
   property bool settingsOpen: false
   // The cards list in the settings, folded by default.
   property bool cardsOpen: false
+  // While the settings (or the cards list in them) fold open or shut, the
+  // main column is laid out on every frame and its cards follow at once.
+  readonly property bool folding: foldTimer.running
+  Timer { id: foldTimer; interval: 320 }
+  onSettingsOpenChanged: foldTimer.restart()
+  onCardsOpenChanged: foldTimer.restart()
   function cardOn(key) { return omasense ? omasense.cardShown(key) : true }
   // Every card but the overview, which holds these settings.
   readonly property var cardKeys: ["cpu", "gpu", "memory", "network", "storage", "sensors", "processes", "services"]
@@ -413,17 +419,19 @@ PanelWindow {
       Behavior on x { NumberAnimation { duration: panel.dur(520); easing.type: Easing.InOutCubic } }
       width: panel.cardWidth
       spacing: panel.gap
-      // Once the panel is settled, a card here that unfolds (the settings
-      // in the overview) is laid out on every frame, so the charts give it
-      // room smoothly rather than in steps of the relayout timer.
+      // While the settings in the overview fold, the column is laid out on
+      // every frame, so the charts give them room smoothly rather than in
+      // steps of the relayout timer.
       onImplicitHeightChanged: {
-        if (panel.settled && panel.fill) panel.relayout()
+        if (panel.folding && panel.settled && panel.fill) panel.relayout()
         else panel.scheduleRelayout()
       }
 
     // ------------------------------------------------------------ overview
     Card {
       id: overview
+      // Its folds animate themselves.
+      glideHeight: false
       pal: panel.pal
       order: 0
       ready: panel.ready
@@ -537,26 +545,36 @@ PanelWindow {
           readonly property real lineSpan: osLine.y + osLine.height - boardLine.y
           visible: slot > 0
           anchors.right: parent.right
-          y: lineTop
-          height: lineSpan
+          // A touch taller than the two lines, overhanging both equally.
+          y: lineTop - 3
+          height: lineSpan + 6
           width: Math.round(lineSpan * 1.5)
 
           Rectangle {
             id: deskScreen
             width: parent.width
-            height: Math.round(parent.height * 0.76)
+            height: Math.round(parent.height * 0.8)
             radius: 4
             color: Qt.alpha(panel.pal.accent, 0.14)
             border.width: 1.5
             border.color: Qt.alpha(panel.pal.accent, 0.55)
 
+            // Centred on the ink of the digit, not on the line box (which
+            // has room for descenders, so the digit sat too high).
             PlainText {
-              anchors.centerIn: parent
+              id: deskNumber
+              anchors.horizontalCenter: parent.horizontalCenter
+              y: Math.round((deskScreen.height + deskInk.tightBoundingRect.height) / 2) - baselineOffset
               text: deskMonitor.slot === 10 ? "0" : String(deskMonitor.slot)
               color: panel.pal.accent
               font.pixelSize: Math.round(deskScreen.height * 0.62)
               font.bold: true
               elide: Text.ElideNone
+            }
+            TextMetrics {
+              id: deskInk
+              font: deskNumber.font
+              text: deskNumber.text
             }
           }
           // Neck and foot.
@@ -714,11 +732,14 @@ PanelWindow {
       Item {
         id: settingsPane
         width: parent.width
-        height: panel.settingsOpen ? settingsCol.implicitHeight + 4 : 0
+        // Folds like the blocks above it, so the cards list unfolding
+        // inside it shows at once rather than through a second glide.
+        property real fold: panel.settingsOpen ? 1 : 0
+        Behavior on fold { NumberAnimation { duration: panel.dur(220); easing.type: Easing.OutCubic } }
+        height: (settingsCol.implicitHeight + 4) * fold
         visible: height > 0
         clip: true
         opacity: panel.settingsOpen ? 1 : 0
-        Behavior on height { NumberAnimation { duration: panel.dur(220); easing.type: Easing.OutCubic } }
         Behavior on opacity { NumberAnimation { duration: panel.dur(panel.settingsOpen ? 180 : 120); easing.type: Easing.OutCubic } }
 
         Column {
@@ -1019,19 +1040,19 @@ PanelWindow {
     }
 
     // ------------------------------------------------------------------ cpu
-    CpuCard { id: cpuCard; panel: dashboard }
+    CpuCard { id: cpuCard; panel: dashboard; glideHeight: !panel.folding }
 
     // ------------------------------------------------------------------ gpu
-    GpuCard { id: gpuCard; panel: dashboard }
+    GpuCard { id: gpuCard; panel: dashboard; glideHeight: !panel.folding }
 
     // --------------------------------------------------------------- memory
-    MemoryCard { id: memCard; panel: dashboard }
+    MemoryCard { id: memCard; panel: dashboard; glideHeight: !panel.folding }
 
     // -------------------------------------------------------------- network
-    NetworkCard { id: netCard; panel: dashboard }
+    NetworkCard { id: netCard; panel: dashboard; glideHeight: !panel.folding }
 
     // -------------------------------------------------------------- storage
-    StorageCard { id: diskCard; panel: dashboard }
+    StorageCard { id: diskCard; panel: dashboard; glideHeight: !panel.folding }
 
     }
 

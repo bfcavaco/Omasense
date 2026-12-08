@@ -39,7 +39,11 @@ Rectangle {
       NumberAnimation { duration: dur(220); easing.type: Easing.OutCubic }
     }
   }
-  Behavior on height { NumberAnimation { duration: dur(220); easing.type: Easing.OutCubic } }
+  // Height changes glide; a card whose height is already being animated
+  // frame by frame (the panel's settings unfolding) turns this off, as a
+  // glide restarted on every frame only trails behind and stutters.
+  property bool glideHeight: true
+  Behavior on height { enabled: card.glideHeight; NumberAnimation { duration: dur(220); easing.type: Easing.OutCubic } }
 
   Column {
     id: column
