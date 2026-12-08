@@ -17,8 +17,11 @@ Rectangle {
   function dur(ms) { return pal.motion === false ? 0 : Style.duration(ms) }
 
   // An icon-only chip is a circle; one with words, a pill.
-  implicitWidth: iconOnly ? implicitHeight : label.implicitWidth + 16
-  implicitHeight: label.implicitHeight + 8
+  // Whole pixels: a text line can be a fraction of a pixel tall, and a
+  // chip that size puts every chip after it in a row off the pixel grid, so
+  // what is drawn inside it can no longer sit exactly in its middle.
+  implicitWidth: iconOnly ? implicitHeight : Math.ceil(label.implicitWidth) + 16
+  implicitHeight: Math.ceil(label.implicitHeight) + 8
   radius: height / 2
   color: tinted ? Qt.alpha(wash, mouse.containsMouse ? 0.42 : 0.24)
        : mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.04)

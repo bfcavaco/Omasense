@@ -469,7 +469,8 @@ PanelWindow {
         readonly property real full: hostCol.implicitHeight + hostCol.y
         property real fold: panel.settingsOpen ? 1 : 0
         Behavior on fold { NumberAnimation { duration: panel.dur(220); easing.type: Easing.OutCubic } }
-        height: (full + 8) * (1 - fold) - 8
+        // Whole pixels, so the buttons below stay on the pixel grid.
+        height: Math.round((full + 8) * (1 - fold) - 8)
         opacity: Math.max(0, 1 - fold * 1.8)
         visible: opacity > 0 || fold < 1
 
@@ -663,7 +664,7 @@ PanelWindow {
         Row {
           id: clockRow
           readonly property bool shown: panel.reserved[1] === 0 && panel.reserved[3] === 0
-          readonly property real shownHeight: (clockTime.implicitHeight + 2) * fold
+          readonly property real shownHeight: Math.round((clockTime.implicitHeight + 2) * fold)
           property real fold: shown ? 1 : 0
           Behavior on fold { NumberAnimation { duration: panel.dur(200); easing.type: Easing.OutCubic } }
           property date now: new Date()
@@ -758,8 +759,6 @@ PanelWindow {
             onClicked: panel.settingsOpen = !panel.settingsOpen
             Item {
               anchors.centerIn: parent
-              // On screen the rotated bars land a pixel left of centre.
-              anchors.horizontalCenterOffset: 1
               width: 1
               height: 1
               rotation: panel.settingsOpen ? 180 : 0
@@ -812,8 +811,6 @@ PanelWindow {
               Rectangle {
                 required property var modelData
                 anchors.centerIn: parent
-                // On screen the rotated bars land a pixel left of centre.
-                anchors.horizontalCenterOffset: 1
                 width: Math.round(closeChip.height * 0.42)
                 height: 2.5
                 radius: 1.25
