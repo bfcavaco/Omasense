@@ -76,7 +76,7 @@ Card {
     killer.running = true
   }
   function showStatus(text, bad) { status = text; statusBad = !!bad; statusClear.restart() }
-  Timer { id: confirmTimeout; interval: 10000; onTriggered: procCard.confirm = null }
+  Timer { id: confirmTimeout; interval: 5000; onTriggered: procCard.confirm = null }
   Timer { id: statusClear; interval: 4000; onTriggered: procCard.status = "" }
   Process {
     id: killer
