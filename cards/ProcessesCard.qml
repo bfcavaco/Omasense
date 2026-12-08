@@ -233,7 +233,7 @@ Card {
       }
       PlainText {
         id: cpuText
-        anchors.right: memText.left
+        anchors.right: memPctText.left
         anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         width: 54
