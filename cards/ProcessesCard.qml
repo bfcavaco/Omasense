@@ -50,12 +50,15 @@ Card {
   // A round terminate button on the left of each of the user's own
   // processes. It asks first, in the heading's place, since the desktop
   // never has the keyboard: the process ends only on a second click.
+  // Ending these would end the session (Hyprland) or take the bar and
+  // Omasense itself away (the shell): they get no button.
+  function protectedProc(name) { return name === "Hyprland" || name === "quickshell" || name === "qs" }
   readonly property int actionSize: 2 * Math.round((procList.rowHeight - 6) / 2)
   readonly property int lead: actionSize + 8
   property var confirm: null        // { pid, name } while asking
   property string status: ""
   property bool statusBad: false
-  function askKill(pid, name) { status = ""; confirm = { pid: pid, name: name }; confirmTimeout.restart() }
+  function askKill(pid, name) { if (protectedProc(name)) return; status = ""; confirm = { pid: pid, name: name }; confirmTimeout.restart() }
   function cancelKill() { confirm = null }
   function sendKill() {
     var c = confirm
@@ -287,7 +290,7 @@ Card {
       height: procList.rowHeight
 
       RoundButton {
-        visible: procRow.mine
+        visible: procRow.mine && !procCard.protectedProc(procRow.name)
         anchors.verticalCenter: parent.verticalCenter
         width: procCard.actionSize; height: width
         glyph: "\u{F01B4}"
