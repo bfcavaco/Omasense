@@ -164,7 +164,10 @@ PanelWindow {
   // Where the live cards are (coming in) and the picture (going out).
   readonly property real wsInShift: wsSliding ? wsDir * (1 - wsProgress) * wsSpan : 0
   readonly property real wsOutShift: wsSliding ? -wsDir * wsProgress * wsSpan : 0
-  implicitHeight: Math.max(60, colA.implicitHeight, colB.implicitHeight)
+  // In the fill layout the surface keeps the height the screen leaves
+  // free: a card that unfolds (the settings) takes its room from the charts
+  // frame by frame, instead of resizing the whole surface on every frame.
+  implicitHeight: Math.max(60, fill ? availableHeight : 0, colA.implicitHeight, colB.implicitHeight)
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
@@ -410,7 +413,13 @@ PanelWindow {
       Behavior on x { NumberAnimation { duration: panel.dur(520); easing.type: Easing.InOutCubic } }
       width: panel.cardWidth
       spacing: panel.gap
-      onImplicitHeightChanged: panel.scheduleRelayout()
+      // Once the panel is settled, a card here that unfolds (the settings
+      // in the overview) is laid out on every frame, so the charts give it
+      // room smoothly rather than in steps of the relayout timer.
+      onImplicitHeightChanged: {
+        if (panel.settled && panel.fill) panel.relayout()
+        else panel.scheduleRelayout()
+      }
 
     // ------------------------------------------------------------ overview
     Card {
