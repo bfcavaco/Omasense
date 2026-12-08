@@ -114,7 +114,7 @@ Card {
     }
     HeaderIcon {
       key: "memPct"
-      glyph: "\u{F012B}"
+      glyph: "\u{F1A05}"
       x: parent.width - 44
       width: 44
     }
