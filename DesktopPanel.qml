@@ -143,7 +143,12 @@ PanelWindow {
   onWsIdChanged: {
     var prev = lastWsId
     lastWsId = wsId
-    if (prev <= 0 || wsId <= 0 || !visible || !animate || !wsAnimEnabled) {
+    // With the Omaspaces overview up, its zoom carries the cards into the
+    // new desktop: both overviews switch while their layers are still
+    // announced (the native one says closelayer only once shut), so the
+    // cards stay put instead of sliding over the zoom.
+    var overview = omasense ? omasense.overviewOpen : false
+    if (prev <= 0 || wsId <= 0 || !visible || !animate || !wsAnimEnabled || overview) {
       wsSlide.stop()
       wsProgress = 1
       return
