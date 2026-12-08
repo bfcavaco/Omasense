@@ -180,11 +180,28 @@ PanelWindow {
   // The cards list in the settings, folded by default.
   property bool cardsOpen: false
   // While the settings (or the cards list in them) fold open or shut, the
-  // main column is laid out on every frame and its cards follow at once.
+  // charts give up (or take back) the same height at the same pace, so the
+  // main column keeps its length and nothing below jumps. The layout is
+  // worked out once, as the fold starts, from where the folds will end; the
+  // charts then glide to it on the folds' own curve (220 ms, OutCubic).
   readonly property bool folding: foldTimer.running
   Timer { id: foldTimer; interval: 320 }
-  onSettingsOpenChanged: foldTimer.restart()
-  onCardsOpenChanged: foldTimer.restart()
+  onSettingsOpenChanged: foldStart()
+  onCardsOpenChanged: foldStart()
+  function foldStart() {
+    foldTimer.restart()
+    if (!settled || !fill || !ready) return
+    // What each folding block adds to its column now and once folded: its
+    // height plus the spacing it brings while shown (see the blocks).
+    var open = settingsOpen ? 1 : 0
+    var hostNow = hostBlock.visible ? hostBlock.height + 8 : 0
+    var hostEnd = (hostBlock.full + 8) * (1 - open)
+    var listNow = cardList.visible ? cardList.height + 6 : 0
+    var listEnd = (cardList.full + 6) * (cardsOpen ? 1 : 0)
+    var paneNow = settingsPane.visible ? settingsPane.height + 8 : 0
+    var paneEnd = (settingsCol.implicitHeight - listNow + listEnd + 12) * open
+    layoutPass(hostEnd - hostNow + paneEnd - paneNow)
+  }
   function cardOn(key) { return omasense ? omasense.cardShown(key) : true }
   // Every card but the overview, which holds these settings.
   readonly property var cardKeys: ["cpu", "gpu", "memory", "network", "storage", "sensors", "processes", "services"]
@@ -249,7 +266,14 @@ PanelWindow {
     (screen ? screen.height : 1440) - reserved[1] - reserved[3] - edge * 2)
 
   readonly property bool fill: !(omasense && omasense.compact)
-  property int chartBonus: 0
+  // The height the layout gives each chart, and the height they show: the
+  // same, but for the glide while the settings fold.
+  property int layoutBonus: 0
+  property real chartBonus: layoutBonus
+  Behavior on chartBonus {
+    enabled: panel.folding
+    NumberAnimation { duration: panel.dur(220); easing.type: Easing.OutCubic }
+  }
   property int procRows: 6
   property int svcRows: 8
   // Pixels left under the last service row, less than one row: spread over
@@ -270,21 +294,24 @@ PanelWindow {
 
   function relayout() {
     if (!ready) return
-    var before = chartBonus + "/" + procRows + "/" + svcRows
-    layoutPass()
+    // Not while the settings fold: foldStart laid out the end already.
+    if (folding) { scheduleRelayout(); return }
+    var before = layoutBonus + "/" + procRows + "/" + svcRows
+    layoutPass(0)
     // Still settling while a pass changes something.
-    if (!settled && before !== chartBonus + "/" + procRows + "/" + svcRows) settleTimer.restart()
+    if (!settled && before !== layoutBonus + "/" + procRows + "/" + svcRows) settleTimer.restart()
   }
-  function layoutPass() {
+  // growA: how much the main column is about to grow (a fold under way).
+  function layoutPass(growA) {
     if (!fill) {
-      chartBonus = 0; procRows = 4; svcRows = 0; svcPad = 0
+      layoutBonus = 0; procRows = 4; svcRows = 0; svcPad = 0
       return
     }
     // Main column: the spare height goes to the line charts, evenly.
     var charts = [cpuCard, gpuCard, memCard, netCard, diskCard].filter(function(c) { return c.visible }).length
-    var spareA = availableHeight - stackHeight(colA)
+    var spareA = availableHeight - stackHeight(colA) - (growA || 0)
     var bonus = charts ? Math.max(0, Math.floor(chartBonus + spareA / charts)) : 0
-    if (Math.abs(bonus - chartBonus) >= 1) chartBonus = bonus
+    if (bonus !== layoutBonus) layoutBonus = bonus
 
     // Other column: rows for processes first, the rest for services; all
     // of it to whichever of the two is shown alone.
@@ -419,13 +446,7 @@ PanelWindow {
       Behavior on x { NumberAnimation { duration: panel.dur(520); easing.type: Easing.InOutCubic } }
       width: panel.cardWidth
       spacing: panel.gap
-      // While the settings in the overview fold, the column is laid out on
-      // every frame, so the charts give them room smoothly rather than in
-      // steps of the relayout timer.
-      onImplicitHeightChanged: {
-        if (panel.folding && panel.settled && panel.fill) panel.relayout()
-        else panel.scheduleRelayout()
-      }
+      onImplicitHeightChanged: panel.scheduleRelayout()
 
     // ------------------------------------------------------------ overview
     Card {
@@ -445,7 +466,7 @@ PanelWindow {
         width: parent.width
         readonly property real full: hostCol.implicitHeight + hostCol.y
         property real fold: panel.settingsOpen ? 1 : 0
-        Behavior on fold { NumberAnimation { duration: panel.dur(240); easing.type: Easing.OutCubic } }
+        Behavior on fold { NumberAnimation { duration: panel.dur(220); easing.type: Easing.OutCubic } }
         height: (full + 8) * (1 - fold) - 8
         opacity: Math.max(0, 1 - fold * 1.8)
         visible: opacity > 0 || fold < 1
@@ -564,7 +585,7 @@ PanelWindow {
             PlainText {
               id: deskNumber
               anchors.horizontalCenter: parent.horizontalCenter
-              y: Math.round((deskScreen.height + deskInk.tightBoundingRect.height) / 2) - baselineOffset
+              y: Math.round(deskScreen.height / 2 - deskInk.tightBoundingRect.y - deskInk.tightBoundingRect.height / 2) - baselineOffset
               text: deskMonitor.slot === 10 ? "0" : String(deskMonitor.slot)
               color: panel.pal.accent
               font.pixelSize: Math.round(deskScreen.height * 0.62)
@@ -733,11 +754,13 @@ PanelWindow {
         id: settingsPane
         width: parent.width
         // Folds like the blocks above it, so the cards list unfolding
-        // inside it shows at once rather than through a second glide.
+        // inside it shows at once rather than through a second glide. Shut,
+        // it is the card's row spacing short of nothing, so the spacing
+        // comes in with it and never jumps.
         property real fold: panel.settingsOpen ? 1 : 0
         Behavior on fold { NumberAnimation { duration: panel.dur(220); easing.type: Easing.OutCubic } }
-        height: (settingsCol.implicitHeight + 4) * fold
-        visible: height > 0
+        height: (settingsCol.implicitHeight + 12) * fold - 8
+        visible: fold > 0
         clip: true
         opacity: panel.settingsOpen ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: panel.dur(panel.settingsOpen ? 180 : 120); easing.type: Easing.OutCubic } }

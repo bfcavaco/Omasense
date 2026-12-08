@@ -122,6 +122,11 @@ Item {
     function openWindow() { root.windowOpen = true }
     function closeWindow() { root.windowOpen = false }
     function toggleWindow() { root.windowOpen = !root.windowOpen }
+    // The settings in the overview card, on every screen.
+    function toggleSettings(): void {
+      var list = panels.instances || []
+      for (var i = 0; i < list.length; i++) list[i].settingsOpen = !list[i].settingsOpen
+    }
     // cpu, gpu, memory, network, storage, sensors, processes or services
     function openTab(tab: string) { root.windowTab = tab; root.windowOpen = true }
     function checkUpdate() { root.checkForUpdate() }
