@@ -86,7 +86,8 @@ Card {
   }
 
   // Column headings: an icon for what each column holds, clicked to sort
-  // by it. The one in use takes the card's colour and an arrow.
+  // by it. Each icon is the one, in the size and colour, of the card that
+  // shows that resource; the column in use gets an arrow.
   Item {
     id: procHeader
     width: parent.width
@@ -96,6 +97,7 @@ Card {
     HeaderIcon {
       key: "name"
       glyph: "\u{F0614}"
+      tint: procCard.accent
       alignRight: false
       x: 0
       width: parent.width * 0.33
@@ -103,18 +105,21 @@ Card {
     HeaderIcon {
       key: "cpu"
       glyph: "\u{F0EE0}"
+      tint: procCard.pal.blue
       x: parent.width * 0.33 + 8
       width: procHeader.cpuRight - x
     }
     HeaderIcon {
       key: "mem"
       glyph: "\u{F035B}"
+      tint: procCard.pal.green
       x: parent.width - 44 - 8 - 64
       width: 64
     }
     HeaderIcon {
       key: "memPct"
       glyph: "\u{F1A05}"
+      tint: procCard.pal.green
       x: parent.width - 44
       width: 44
     }
@@ -125,6 +130,7 @@ Card {
     property string key: ""
     property string glyph: ""
     property bool alignRight: true
+    property color tint: "white"
     readonly property bool active: procCard.sortKey === key
     height: parent ? parent.height : 0
 
@@ -138,9 +144,12 @@ Card {
       PlainText {
         anchors.verticalCenter: parent.verticalCenter
         text: hi.glyph
-        color: hi.active ? procCard.accent
-          : hiMouse.containsMouse ? procCard.pal.text : procCard.pal.muted
-        font.pixelSize: Style.font.caption + 5
+        color: hi.tint
+        // A touch dimmer while the pointer is elsewhere and the column is
+        // not the one in use.
+        opacity: hi.active || hiMouse.containsMouse ? 1 : 0.8
+        // The size of the cards' own icons (Card.qml).
+        font.pixelSize: Style.font.subtitle + 4
         elide: Text.ElideNone
       }
       // Which way the column runs: down for the biggest (or Z) first.
@@ -148,8 +157,8 @@ Card {
         anchors.verticalCenter: parent.verticalCenter
         visible: hi.active
         text: hi.key === "name" && !procCard.nameDesc ? "\u{F0360}" : "\u{F035D}"
-        color: procCard.accent
-        font.pixelSize: Style.font.caption + 3
+        color: hi.tint
+        font.pixelSize: Style.font.caption + 4
         elide: Text.ElideNone
       }
     }
