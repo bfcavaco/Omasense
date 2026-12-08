@@ -1,13 +1,19 @@
 import QtQuick
 import QtQuick.Shapes
 import qs.Commons
+import "Fmt.js" as Fmt
 
 // Circular gauge, 0–100. The arc and the number both ease to each new value.
 Item {
   id: ring
 
   property real value: 0
-  property color color: "white"
+  // The arc's colour follows the value as it is drawn, mid-glide included:
+  // the ok colour, easing to warn around 60% and to bad around 85%.
+  property color okColor: "white"
+  property color warnColor: okColor
+  property color badColor: warnColor
+  readonly property color color: Fmt.loadBlend(level, okColor, warnColor, badColor)
   property color trackColor: Qt.rgba(1, 1, 1, 0.08)
   // 7 px at the desktop size, and in step when the gauge is drawn larger.
   property real thickness: Math.max(4, Math.round(width * 0.08))

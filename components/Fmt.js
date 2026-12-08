@@ -92,6 +92,23 @@ function loadColor(p, ok, warn, bad) {
   return ok
 }
 
+// loadColor without the steps: the colour blends across a band 10 points
+// wide around each threshold, so a gauge easing from one value to another
+// changes colour little by little as it goes, not at once.
+function loadBlend(p, ok, warn, bad) {
+  p = Number(p) || 0
+  if (p >= 80) return mix(warn, bad, Math.min(1, (p - 80) / 10))
+  if (p >= 55) return mix(ok, warn, Math.min(1, (p - 55) / 10))
+  return ok
+}
+
+function mix(a, b, t) {
+  if (t <= 0) return a
+  if (t >= 1) return b
+  return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t,
+                 a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t)
+}
+
 // Whether the rectangles [x, y, w, h] together cover the box (x, y, w, h)
 // whole: the desktop panel stops moving when windows hide all of it. The
 // box is cut into vertical strips at every rectangle edge, and each strip

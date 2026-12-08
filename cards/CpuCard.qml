@@ -33,7 +33,9 @@ Card {
       width: panel.ringSize || 88; height: width
       anchors.verticalCenter: parent.verticalCenter
       value: panel.s ? panel.s.cpu.total : 0
-      color: Fmt.loadColor(value, panel.pal.blue, panel.pal.warn, panel.pal.bad)
+      okColor: panel.pal.blue
+      warnColor: panel.pal.warn
+      badColor: panel.pal.bad
       textColor: panel.pal.bright
       captionColor: panel.pal.muted
       trackColor: panel.pal.faint
