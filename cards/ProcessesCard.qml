@@ -3,6 +3,7 @@ import qs.Commons
 import qs.Commons as Commons
 import "../components"
 import "../components/Fmt.js" as Fmt
+import Quickshell.Io
 
 // One dashboard card, shared by the desktop panel and the window. `panel`
 // is whichever of the two hosts it: it provides the sample (s), history (h),
@@ -46,6 +47,42 @@ Card {
     syncProcs()
   }
 
+  // A round terminate button on the left of each of the user's own
+  // processes. It asks first, in the heading's place, since the desktop
+  // never has the keyboard: the process ends only on a second click.
+  readonly property int actionSize: 2 * Math.round((procList.rowHeight - 6) / 2)
+  readonly property int lead: actionSize + 8
+  property var confirm: null        // { pid, name } while asking
+  property string status: ""
+  property bool statusBad: false
+  function askKill(pid, name) { status = ""; confirm = { pid: pid, name: name }; confirmTimeout.restart() }
+  function cancelKill() { confirm = null }
+  function sendKill() {
+    var c = confirm
+    confirm = null
+    if (!c || !(c.pid > 1)) return
+    // Only if the pid still names the process that was confirmed.
+    killer.target = c
+    killer.command = ["bash", "-c",
+      "[ \"$(cat /proc/$1/comm 2>/dev/null)\" = \"$2\" ] || exit 3; kill -s TERM \"$1\"",
+      "omasense-kill", String(c.pid), String(c.name)]
+    killer.running = true
+  }
+  function showStatus(text, bad) { status = text; statusBad = !!bad; statusClear.restart() }
+  Timer { id: confirmTimeout; interval: 10000; onTriggered: procCard.confirm = null }
+  Timer { id: statusClear; interval: 4000; onTriggered: procCard.status = "" }
+  Process {
+    id: killer
+    property var target: null
+    onExited: (code, st) => {
+      var t = killer.target
+      if (!t) return
+      if (code === 0) procCard.showStatus(strings.t("proc.termSent").arg(t.name).arg(t.pid), false)
+      else if (code === 3) procCard.showStatus(strings.t("proc.gone").arg(t.name), true)
+      else procCard.showStatus(strings.t("proc.failed").arg(t.name), true)
+    }
+  }
+
   function sortedTop() {
     if (!panel.s) return []
     var procs = panel.s.procs
@@ -71,7 +108,7 @@ Card {
       for (var j = i; j < procModel.count; j++) {
         if (procModel.get(j).pid === p.pid) { at = j; break }
       }
-      var row = { pid: p.pid, name: String(p.name), cpu: Number(p.cpu) || 0, mem: Number(p.mem) || 0, memPct: Number(p.memPct) || 0 }
+      var row = { pid: p.pid, name: String(p.name), cpu: Number(p.cpu) || 0, mem: Number(p.mem) || 0, memPct: Number(p.memPct) || 0, mine: !!p.mine }
       if (at === -1) procModel.insert(i, row)
       else {
         if (at !== i) procModel.move(at, i, 1)
@@ -100,13 +137,14 @@ Card {
     height: procList.rowHeight - 2
     readonly property real cpuRight: width - procCard.memWidth - 8
 
+    visible: !procCard.confirm && !procCard.status
     HeaderIcon {
       key: "name"
       glyph: "\u{F0614}"
       tint: procCard.accent
       alignRight: false
-      x: 0
-      width: parent.width * 0.33
+      x: procCard.lead
+      width: parent.width * 0.33 - procCard.lead
     }
     HeaderIcon {
       key: "cpu"
@@ -123,6 +161,43 @@ Card {
       centred: true
       x: parent.width - procCard.memWidth
       width: procCard.memWidth
+    }
+  }
+
+  // The question, or what came of it, in the heading's place.
+  Item {
+    id: procPrompt
+    visible: !procHeader.visible
+    width: parent.width
+    height: procHeader.height
+
+    PlainText {
+      anchors.left: parent.left
+      anchors.right: procCard.confirm ? promptButtons.left : parent.right
+      anchors.rightMargin: 8
+      anchors.verticalCenter: parent.verticalCenter
+      text: procCard.confirm ? strings.t("proc.confirmTermShort").arg(procCard.confirm.name) : procCard.status
+      color: procCard.confirm ? panel.pal.text : procCard.statusBad ? panel.pal.bad : panel.pal.muted
+      font.pixelSize: Style.font.caption + 2
+      font.bold: !!procCard.confirm
+    }
+    Row {
+      id: promptButtons
+      visible: !!procCard.confirm
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: 6
+      Chip {
+        pal: panel.pal
+        text: strings.t("proc.cancel")
+        onClicked: procCard.cancelKill()
+      }
+      Chip {
+        pal: panel.pal
+        tint: panel.pal.red
+        text: "\u{F01B4} " + strings.t("proc.terminate")
+        onClicked: procCard.sendKill()
+      }
     }
   }
 
@@ -205,15 +280,28 @@ Card {
       required property real cpu
       required property real mem
       required property real memPct
+      required property bool mine
       property real cpuShown: cpu
       Behavior on cpuShown { Glide { span: panel.glideMs } }
       width: procList.width
       height: procList.rowHeight
 
+      RoundButton {
+        visible: procRow.mine
+        anchors.verticalCenter: parent.verticalCenter
+        width: procCard.actionSize; height: width
+        glyph: "\u{F01B4}"
+        tint: panel.pal.red
+        fontPx: Style.font.caption + 1
+        // The row asked about stands out while the question is showing.
+        border.width: procCard.confirm && procCard.confirm.pid === procRow.pid ? 2 : 1
+        onClicked: procCard.askKill(procRow.pid, procRow.name)
+      }
       PlainText {
         id: procName
+        x: procCard.lead
         anchors.verticalCenter: parent.verticalCenter
-        width: parent.width * 0.33
+        width: parent.width * 0.33 - procCard.lead
         text: procRow.name
         color: panel.pal.text
         font.pixelSize: Style.font.caption + 2

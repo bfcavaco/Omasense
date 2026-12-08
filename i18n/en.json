@@ -77,6 +77,7 @@
   "proc.force": "Force quit",
   "proc.cancel": "Cancel",
   "proc.confirmTerm": "Terminate %1 (PID %2)?",
+  "proc.confirmTermShort": "Terminate %1?",
   "proc.confirmKill": "Force quit %1 (PID %2)? Unsaved work is lost.",
   "proc.termSent": "Asked %1 (PID %2) to quit",
   "proc.killed": "Force quit %1 (PID %2)",
