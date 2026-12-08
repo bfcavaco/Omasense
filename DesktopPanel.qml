@@ -767,7 +767,6 @@ PanelWindow {
               rotation: panel.settingsOpen ? 180 : 0
               Behavior on rotation { NumberAnimation { duration: panel.dur(220); easing.type: Easing.OutCubic } }
             }
-            }
           }
           // Closes Omasense on every screen, after a second click to
           // confirm: the first turns it into a warning that asks, and it
@@ -795,7 +794,6 @@ PanelWindow {
               visible: !closeChip.asking
               kind: "close"
               color: closeChip.wash
-            }
             }
             onClicked: {
               if (!asking) { asking = true; closeTimer.restart(); return }
