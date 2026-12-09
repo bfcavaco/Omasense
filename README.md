@@ -8,15 +8,20 @@ everything with smooth, GPU-rendered charts.
 - **CPU**: total load gauge, scrolling history, per-core bars, performance and efficiency cores apart (load and clock), time spent in the kernel and waiting for storage
 - **GPU**: utilisation, frequency, power, temperature, memory and its share of RAM, core count on Apple Silicon (Apple Silicon via the Asahi `agx_stats`, AMD via sysfs, NVIDIA via `nvidia-smi`)
 - **Memory**: RAM and cache, swap, history
-- **Network**: download / upload speeds with a shared-scale chart, address, gateway, latency to the internet, every interface
-- **Storage**: read / write throughput and usage of each mounted filesystem
+- **Network**: download / upload speeds with a shared-scale chart, address, gateway, latency to the internet, every interface. Rates are taken between the moments the driver updates its counters, so cards that update them once a second show no false peaks
+- **Storage**: read / write throughput on a logarithmic chart, and usage of each mounted filesystem
 - **Sensors**: fans (the icon spins with the RPM), whole-system power, every hwmon temperature named by its device, coloured from cool to critical
-- **Processes**: the busiest processes by CPU, with memory
+- **Processes**: the busiest processes by CPU, with memory; click the column icons to sort by CPU, memory or name (kept in the settings). Your own processes have a round trash button that asks, in the card's heading, before it terminates them (SIGTERM); the question goes after 5 seconds. Hyprland and the shell have none
 - **Services**: running system and user units, failed units highlighted
 
-The overview card shows the plugin's version and its buttons: open the window,
-switch the side of the screen, and the gear for the settings, where the
-refresh cadence (500 ms, 1 s, 2 s, 5 s, 10 s) and the rest are. Two columns fill the whole height the screen leaves
+The overview card shows a small monitor with the number of the desktop
+visible on that screen (as the bar numbers it), the date and time while no
+bar holds space on the screen (hidden, or set to hide itself), the plugin's
+version and its buttons: open the window, switch the side of the screen, the
+settings, where the refresh cadence (500 ms, 1 s, 2 s, 5 s, 10 s) and the rest
+are, and close, which asks first and hides Omasense on every screen. When you
+switch desktops, the cards slide with them, at the speed and curve of
+Hyprland's workspace animation. Two columns fill the whole height the screen leaves
 free: the line charts grow to take the spare height, and the processes and
 services lists show as many rows as fit. Values glide between samples, so the
 dashboard moves continuously instead of stepping once per refresh.
@@ -58,6 +63,16 @@ omarchy-shell bfcavaco.omasense toggle
 ```
 
 Needs `python3` (standard library only), `systemctl` and `ip`.
+
+### In the app launcher
+
+Omasense adds itself to the app launcher as **Omasense**: opening it shows the
+cards again (after the close button, or a start with `autostart` off), and its
+actions open the window or hide the cards. The entry and its icon are written
+at every start to `~/.local/share/applications/omasense.desktop` and
+`~/.local/share/icons/hicolor/scalable/apps/omasense.svg`, and rewritten only
+when they change; remove the plugin and delete those two files to take it
+away.
 
 ## Settings
 
@@ -147,6 +162,10 @@ machine. The network traffic is:
 - a `git fetch` of this repository from GitHub 45 seconds after start and
   then every 6 hours, to look for updates; turn it off with "Check for
   updates" in the settings or `"updates": false`.
+
+Besides its settings and updates (`~/.local/share/omasense/releases`), the
+only files it writes are its launcher entry and icon (see "In the app
+launcher").
 
 ## How it works
 
