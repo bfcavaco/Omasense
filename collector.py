@@ -512,11 +512,99 @@ class Pinger(threading.Thread):
 
 # ---------------------------------------------------------------- processes
 
+class GpuProcs:
+    """Each process's share of the GPU, from the DRM fdinfo counters.
+
+    Drivers that support it (Asahi, amdgpu, i915, xe, msm, panfrost...)
+    list, in /proc/<pid>/fdinfo of every open GPU file, the nanoseconds each
+    engine has spent on that client: drm-engine-<name>: <ns> ns, with
+    drm-engine-capacity-<name> when an engine has several units. A process
+    can hold a client in several files (one id, the same numbers), so
+    clients count once. Its share is the busiest engine's time over the
+    interval. The processes with a GPU file open are looked for every 10 s;
+    in between only their fdinfo files are read.
+    """
+
+    RESCAN = 10.0
+
+    def __init__(self):
+        self.files = {}         # pid -> [fdinfo paths of its DRM files]
+        self.scanned = 0.0
+        self.prev = {}          # pid -> {engine: ns}
+        self.prev_t = None
+
+    def scan(self, pids):
+        files = {}
+        for pid in pids:
+            base = f"/proc/{pid}/fd"
+            try:
+                fds = os.listdir(base)
+            except OSError:
+                continue
+            for fd in fds:
+                try:
+                    if os.readlink(f"{base}/{fd}").startswith("/dev/dri/"):
+                        files.setdefault(pid, []).append(f"/proc/{pid}/fdinfo/{fd}")
+                except OSError:
+                    pass
+        self.files = files
+
+    def sample(self, pids):
+        """{pid: percent} for processes with GPU counters; None if no driver has them."""
+        now = time.monotonic()
+        if now - self.scanned >= self.RESCAN:
+            self.scan(pids)
+            self.scanned = now
+        cur = {}
+        for pid, paths in self.files.items():
+            clients = {}
+            for path in paths:
+                text = read(path)
+                if "drm-engine-" not in text:
+                    continue
+                cid, eng, cap = None, {}, {}
+                for line in text.splitlines():
+                    k, _, v = line.partition(":")
+                    v = v.strip()
+                    if k == "drm-client-id":
+                        cid = v
+                    elif k.startswith("drm-engine-capacity-"):
+                        try:
+                            cap[k[20:]] = max(1, int(v))
+                        except ValueError:
+                            pass
+                    elif k.startswith("drm-engine-"):
+                        try:
+                            eng[k[11:]] = int(v.split()[0])
+                        except (ValueError, IndexError):
+                            pass
+                if eng:
+                    clients[cid or path] = {e: n / cap.get(e, 1) for e, n in eng.items()}
+            if clients:
+                total = {}
+                for eng in clients.values():
+                    for e, n in eng.items():
+                        total[e] = total.get(e, 0) + n
+                cur[pid] = total
+        dt = (now - self.prev_t) if self.prev_t else None
+        out = {}
+        if dt:
+            for pid, eng in cur.items():
+                before = self.prev.get(pid)
+                if before is None:
+                    continue
+                busy = max((max(0, n - before.get(e, n)) for e, n in eng.items()), default=0)
+                out[pid] = round(min(100.0, busy / (dt * 1e9) * 100), 2)
+        self.prev, self.prev_t = cur, now
+        return out if cur else None
+
+
 class Procs:
     def __init__(self):
         self.prev = {}
         self.prev_t = None
         self.users = {}
+        self.gpu = GpuProcs()
 
     def sample(self, mem_total):
         now = time.monotonic()
@@ -558,15 +646,24 @@ class Procs:
             except OSError:
                 return False
 
+        # Each process's GPU share, where the driver counts it; null for
+        # those it has no counters for (no GPU open, or a driver without).
+        gpu = self.gpu.sample(pids) or {}
+
         def entry(r):
             return {"pid": int(r[2]), "name": clip(r[3], 32), "cpu": round(r[0], 2),
                     "mem": r[1], "memPct": round(r[1] / mem_total * 100, 2) if mem_total else 0,
+                    "gpu": gpu.get(r[2]),
                     "state": r[4], "mine": mine(r[2])}
         top = [entry(r) for r in rows[:48]]
         # The biggest by memory too, for the processes card sorted by it.
         by_mem = sorted(rows, key=lambda r: r[1], reverse=True)[:48]
         top_mem = [entry(r) for r in by_mem]
-        return {"count": len(cur), "threads": threads, "top": top, "topMem": top_mem}
+        # The biggest GPU users, for the card sorted by GPU.
+        by_gpu = sorted((r for r in rows if r[2] in gpu), key=lambda r: gpu[r[2]], reverse=True)[:48]
+        top_gpu = [entry(r) for r in by_gpu]
+        return {"count": len(cur), "threads": threads, "top": top, "topMem": top_mem,
+                "topGpu": top_gpu, "gpuCounted": bool(gpu)}
 
 
 class AllProcs:

@@ -34,11 +34,11 @@ Card {
   // Kept in the settings (procSort, procSortDesc), so it survives closing
   // the panel and restarting the shell.
   readonly property string sortKey: panel.omasense ? panel.omasense.procSort : "cpu"
-  // The memory columns: room for "10.5%" and "1023 MB".
-  // Measured on the labels' own font, so the widths follow it.
+  // The memory share and GPU share columns: room for "10.5%" and
+  // "100.0%". Measured on the labels' own font, so the widths follow it.
   readonly property int memPctWidth: Math.ceil(memProbe.advanceWidth * 5) + 2
-  readonly property int memAmountWidth: Math.ceil(memProbe.advanceWidth * 7) + 1
-  readonly property int memWidth: memPctWidth + 8 + memAmountWidth
+  readonly property int gpuWidth: Math.ceil(memProbe.advanceWidth * 6) + 1
+  readonly property int memWidth: memPctWidth + 8 + gpuWidth
   TextMetrics { id: memProbe; font: procHeaderProbe.font; text: "0" }
   PlainText { id: procHeaderProbe; visible: false; text: "0"; font.pixelSize: Style.font.caption + 2 }
   readonly property bool nameDesc: panel.omasense ? panel.omasense.procSortDesc : false
@@ -93,8 +93,9 @@ Card {
   function sortedTop() {
     if (!panel.s) return []
     var procs = panel.s.procs
-    var byMem = sortKey === "mem"
-    var top = (byMem && procs.topMem && procs.topMem.length ? procs.topMem : procs.top).slice(0, panel.procRows)
+    var list = sortKey === "mem" && procs.topMem && procs.topMem.length ? procs.topMem
+             : sortKey === "gpu" && procs.topGpu && procs.topGpu.length ? procs.topGpu : procs.top
+    var top = list.slice(0, panel.procRows)
     if (sortKey === "name") {
       var dir = nameDesc ? -1 : 1
       top.sort(function(a, b) {
@@ -115,7 +116,8 @@ Card {
       for (var j = i; j < procModel.count; j++) {
         if (procModel.get(j).pid === p.pid) { at = j; break }
       }
-      var row = { pid: p.pid, name: String(p.name), cpu: Number(p.cpu) || 0, mem: Number(p.mem) || 0, memPct: Number(p.memPct) || 0, mine: !!p.mine }
+      var row = { pid: p.pid, name: String(p.name), cpu: Number(p.cpu) || 0, mem: Number(p.mem) || 0, memPct: Number(p.memPct) || 0, mine: !!p.mine,
+                  gpu: p.gpu === null || p.gpu === undefined ? -1 : Number(p.gpu) || 0 }
       if (at === -1) procModel.insert(i, row)
       else {
         if (at !== i) procModel.move(at, i, 1)
@@ -184,10 +186,16 @@ Card {
         key: "mem"
         glyph: "\u{F035B}"
         tint: procCard.pal.green
-        // Over both memory columns, the share and the amount.
-        centred: true
         x: parent.width - procCard.memWidth
-        width: procCard.memWidth
+        width: procCard.memPctWidth
+      }
+      // The GPU card's icon and colour, over each process's GPU share.
+      HeaderIcon {
+        key: "gpu"
+        glyph: "\u{F08AE}"
+        tint: procCard.pal.magenta
+        x: parent.width - procCard.gpuWidth
+        width: procCard.gpuWidth
       }
     }
 
@@ -327,6 +335,7 @@ Card {
       required property real mem
       required property real memPct
       required property bool mine
+      required property real gpu
       property real cpuShown: cpu
       Behavior on cpuShown { Glide { span: panel.glideMs } }
       width: procList.width
@@ -380,7 +389,7 @@ Card {
         font.pixelSize: Style.font.caption + 2
         font.bold: true
       }
-      // Share of the machine's RAM, then the amount, in two columns,
+      // Share of the machine's RAM, then of the GPU, in two columns,
       // each lined up on its right edge.
       PlainText {
         id: memPctText
@@ -394,15 +403,17 @@ Card {
         color: panel.pal.muted
         font.pixelSize: Style.font.caption + 2
       }
+      // Share of the GPU, where the driver counts it per process; a dash
+      // for processes it has no counters for.
       PlainText {
         id: memText
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        width: procCard.memAmountWidth
+        width: procCard.gpuWidth
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideNone
-        text: Fmt.bytes(procRow.mem)
-        color: panel.pal.muted
+        text: procRow.gpu < 0 ? "—" : procRow.gpu.toFixed(procRow.gpu < 1 ? 2 : 1) + "%"
+        color: procRow.gpu > 0 ? panel.pal.magenta : panel.pal.muted
         font.pixelSize: Style.font.caption + 2
       }
     }

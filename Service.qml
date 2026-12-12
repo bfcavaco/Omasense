@@ -54,9 +54,9 @@ Item {
   readonly property bool blur: settings.blur !== false
   readonly property bool autostart: settings.autostart !== false
   readonly property bool checkUpdates: settings.updates !== false
-  // The processes card's sort, kept across restarts: "cpu", "mem" or
+  // The processes card's sort, kept across restarts: "cpu", "mem", "gpu" or
   // "name", and for names whether Z comes first.
-  readonly property string procSort: ["cpu", "mem", "name"].indexOf(settings.procSort) !== -1 ? settings.procSort : "cpu"
+  readonly property string procSort: ["cpu", "mem", "gpu", "name"].indexOf(settings.procSort) !== -1 ? settings.procSort : "cpu"
   readonly property bool procSortDesc: settings.procSortDesc === true
   readonly property var hiddenCards: Array.isArray(settings.hidden) ? settings.hidden : []
   function cardShown(key) { return hiddenCards.indexOf(key) === -1 }

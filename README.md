@@ -11,7 +11,7 @@ everything with smooth, GPU-rendered charts.
 - **Network**: download / upload speeds with a shared-scale chart, address, gateway, latency to the internet, every interface. Rates are taken between the moments the driver updates its counters, so cards that update them once a second show no false peaks
 - **Storage**: read / write throughput on a logarithmic chart, and usage of each mounted filesystem
 - **Sensors**: fans (the icon spins with the RPM), whole-system power, every hwmon temperature named by its device, coloured from cool to critical
-- **Processes**: the busiest processes by CPU, with memory; click the column icons to sort by CPU, memory or name (kept in the settings). Your own processes have a round trash button that asks, in the card's heading, before it terminates them (SIGTERM); the question goes after 5 seconds. Hyprland and the shell have none
+- **Processes**: the busiest processes by CPU, with their share of RAM and of the GPU (from the driver's per-process DRM counters in `/proc/<pid>/fdinfo`: Asahi, AMD, Intel and others; a dash where there are none, as with NVIDIA's own driver); click the column icons to sort by CPU, memory, GPU or name (kept in the settings). Your own processes have a round trash button that asks, in the card's heading, before it terminates them (SIGTERM); the question goes after 5 seconds. Hyprland and the shell have none
 - **Services**: running system and user units, failed units highlighted
 
 The overview card shows a small monitor with the number of the desktop
@@ -109,7 +109,7 @@ and re-read live when edited by hand:
 | `blur` | frosted glass behind the cards (needs the layer rules above) |
 | `autostart` | `false` starts hidden at login; show it with `omarchy-shell bfcavaco.omasense show` |
 | `updates` | check GitHub for a newer version every 6 hours and offer it on the overview card |
-| `procSort` | what the processes card sorts by: `"cpu"`, `"mem"` or `"name"`; set by clicking its column icons and kept across restarts |
+| `procSort` | what the processes card sorts by: `"cpu"`, `"mem"`, `"gpu"` or `"name"`; set by clicking its column icons and kept across restarts |
 | `procSortDesc` | with `"name"`, `true` sorts Z to A |
 | `hidden` | cards to leave out: `cpu`, `gpu`, `memory`, `network`, `storage`, `sensors`, `processes`, `services` |
 
