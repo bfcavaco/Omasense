@@ -338,6 +338,10 @@ Card {
       required property real gpu
       property real cpuShown: cpu
       Behavior on cpuShown { Glide { span: panel.glideMs } }
+      // The GPU share glides the same way; a process without counters
+      // (-1, shown as a dash) has nothing to glide from or to.
+      property real gpuShown: Math.max(0, gpu)
+      Behavior on gpuShown { Glide { span: panel.glideMs } }
       width: procList.width
       height: procList.rowHeight
 
@@ -412,7 +416,7 @@ Card {
         width: procCard.gpuWidth
         horizontalAlignment: Text.AlignRight
         elide: Text.ElideNone
-        text: procRow.gpu < 0 ? "—" : procRow.gpu.toFixed(procRow.gpu < 1 ? 2 : 1) + "%"
+        text: procRow.gpu < 0 ? "—" : Math.max(0, procRow.gpuShown).toFixed(procRow.gpuShown < 1 ? 2 : 1) + "%"
         color: procRow.gpu > 0 ? panel.pal.magenta : panel.pal.muted
         font.pixelSize: Style.font.caption + 2
       }
