@@ -313,6 +313,11 @@ def memory():
         "cached": cached,
         "swapTotal": info.get("SwapTotal", 0),
         "swapUsed": info.get("SwapTotal", 0) - info.get("SwapFree", 0),
+        # Memory the kernel holds for itself and cannot give back: its
+        # unreclaimable caches, task stacks, page tables, vmalloc and per-CPU
+        # areas. No process owns it, so no process row shows it.
+        "kernel": sum(info.get(k, 0) for k in ("SUnreclaim", "KernelStack", "PageTables",
+                                                "SecPageTables", "VmallocUsed", "Percpu")),
     }
 
 

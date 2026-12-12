@@ -309,6 +309,91 @@ Card {
     }
   }
 
+  // The kernel first, apart from the processes: its share of the CPU
+  // (time in system calls and interrupts, the CPU card's Kernel figure) and
+  // the memory it keeps for itself. Not a process, so it has its own colour,
+  // no button, no GPU figure, and a line under it.
+  Item {
+    id: kernelRow
+    readonly property color tint: panel.pal.cyan
+    readonly property real cpu: panel.s && panel.s.cpu.split ? Number(panel.s.cpu.split.system) || 0 : 0
+    readonly property real memPct: panel.s && panel.s.mem.total ? (Number(panel.s.mem.kernel) || 0) / panel.s.mem.total * 100 : 0
+    property real cpuShown: cpu
+    Behavior on cpuShown { Glide { span: panel.glideMs } }
+    property real memShown: memPct
+    Behavior on memShown { Glide { span: panel.glideMs } }
+    visible: !!(panel.s && panel.s.mem.kernel !== undefined)
+    width: parent.width
+    height: procList.rowHeight
+
+    PlainText {
+      id: kernelName
+      x: procCard.lead
+      anchors.verticalCenter: parent.verticalCenter
+      width: parent.width * 0.33 - procCard.lead
+      text: strings.t("proc.kernel")
+      color: kernelRow.tint
+      font.pixelSize: Style.font.caption + 2
+      font.italic: true
+    }
+    MeterBar {
+      glideMs: panel.glideMs
+      anchors.left: kernelName.right
+      anchors.leftMargin: 8
+      anchors.right: kernelCpu.left
+      anchors.rightMargin: 10
+      anchors.verticalCenter: parent.verticalCenter
+      height: 4
+      value: Math.min(100, kernelRow.cpu) / 100
+      color: kernelRow.tint
+      trackColor: panel.pal.faint
+    }
+    PlainText {
+      id: kernelCpu
+      anchors.right: kernelMem.left
+      anchors.rightMargin: 8
+      anchors.verticalCenter: parent.verticalCenter
+      width: 54
+      horizontalAlignment: Text.AlignRight
+      elide: Text.ElideNone
+      text: Math.max(0, kernelRow.cpuShown).toFixed(kernelRow.cpuShown < 1 ? 2 : 1) + "%"
+      color: kernelRow.tint
+      font.pixelSize: Style.font.caption + 2
+      font.bold: true
+    }
+    PlainText {
+      id: kernelMem
+      anchors.right: kernelGpu.left
+      anchors.rightMargin: 8
+      anchors.verticalCenter: parent.verticalCenter
+      width: procCard.memPctWidth
+      horizontalAlignment: Text.AlignRight
+      elide: Text.ElideNone
+      text: Math.max(0, kernelRow.memShown).toFixed(kernelRow.memShown < 1 ? 2 : 1) + "%"
+      color: kernelRow.tint
+      font.pixelSize: Style.font.caption + 2
+    }
+    PlainText {
+      id: kernelGpu
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      width: procCard.gpuWidth
+      horizontalAlignment: Text.AlignRight
+      elide: Text.ElideNone
+      text: "—"
+      color: panel.pal.muted
+      font.pixelSize: Style.font.caption + 2
+    }
+  }
+  // The line between the kernel and the processes.
+  // The card's row spacing on either side of it.
+  Rectangle {
+    visible: kernelRow.visible
+    width: parent.width
+    height: 1
+    color: panel.pal.faint
+  }
+
   ListView {
     id: procList
     width: parent.width
