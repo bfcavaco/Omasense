@@ -53,22 +53,39 @@ Item {
           Behavior on height { Glide { span: root.glideMs } }
           Behavior on color { ColorAnimation { duration: Style.duration(root.glideMs) } }
         }
-        // The load, in small figures, inside the top of the bar; left out
-        // when the bar is too narrow for "100".
-        PlainText {
-          id: valueText
+        // The load, in small figures, inside the top of the bar, the
+        // percent sign a size smaller beside it so "100%" fits a narrow
+        // bar. Without the sign where only "100" fits; left out below that.
+        Row {
+          id: valueRow
+          readonly property bool withSign: valueProbe.advanceWidth * 3 + signProbe.advanceWidth + 2 <= core.width
+          // Over the coloured fill or over the empty track.
+          readonly property color ink: fill.height >= core.height - (y + height / 2) ? root.valueOnFillColor : root.valueColor
           anchors.top: parent.top
           anchors.topMargin: 2
           anchors.horizontalCenter: parent.horizontalCenter
-          visible: valueProbe.advanceWidth * 3 + 2 <= core.width && core.height >= implicitHeight + 6
-          text: String(Math.round(core.load))
-          // Over the coloured fill or over the empty track.
-          color: fill.height >= core.height - (y + height / 2) ? root.valueOnFillColor : root.valueColor
-          font.pixelSize: Math.max(8, Style.font.caption - 1)
-          font.bold: true
-          elide: Text.ElideNone
+          visible: valueProbe.advanceWidth * 3 + 2 <= core.width && core.height >= height + 6
+          PlainText {
+            id: valueText
+            text: String(Math.round(core.load))
+            color: valueRow.ink
+            font.pixelSize: Math.max(8, Style.font.caption - 1)
+            font.bold: true
+            elide: Text.ElideNone
+          }
+          PlainText {
+            id: signText
+            visible: valueRow.withSign
+            anchors.baseline: valueText.baseline
+            text: "%"
+            color: valueRow.ink
+            font.pixelSize: Math.max(6, Style.font.caption - 3)
+            font.bold: true
+            elide: Text.ElideNone
+          }
         }
         TextMetrics { id: valueProbe; font: valueText.font; text: "0" }
+        TextMetrics { id: signProbe; font: signText.font; text: "%" }
         PlainText {
           anchors.top: parent.bottom
           anchors.topMargin: 1
