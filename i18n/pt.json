@@ -28,6 +28,7 @@
   "systemPower": "sistema",
   "processes": "Processos",
   "procCount": "%1 no total",
+  "procMore": "+%1 processos · %2",
   "services": "Serviços",
   "running": "%1 ativos",
   "system": "Sistema",

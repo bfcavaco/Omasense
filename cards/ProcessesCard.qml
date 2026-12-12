@@ -125,7 +125,15 @@ Card {
       }
     }
     while (procModel.count > top.length) procModel.remove(procModel.count - 1)
+    // What the rows leave out: how many processes, and their memory.
+    var procs = panel.s ? panel.s.procs : null
+    var shownMem = 0
+    for (var k = 0; k < top.length; k++) shownMem += Number(top[k].mem) || 0
+    restCount = procs ? Math.max(0, procs.count - top.length) : 0
+    restMem = procs && procs.rssTotal ? Math.max(0, procs.rssTotal - shownMem) : 0
   }
+  property int restCount: 0
+  property real restMem: 0
 
   Connections {
     target: panel.omasense
@@ -421,5 +429,14 @@ Card {
         font.pixelSize: Style.font.caption + 2
       }
     }
+  }
+
+  // The processes that do not fit, and the memory they hold together.
+  PlainText {
+    width: parent.width
+    visible: procCard.restCount > 0 && procCard.restMem > 0
+    text: strings.t("procMore").arg(procCard.restCount).arg(Fmt.bytes(procCard.restMem))
+    color: panel.pal.muted
+    font.pixelSize: Style.font.caption + 2
   }
 }

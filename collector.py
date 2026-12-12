@@ -611,6 +611,7 @@ class Procs:
         cur = {}
         rows = []
         threads = 0
+        rss_total = 0
         try:
             pids = [p for p in os.listdir("/proc") if p.isdigit()]
         except OSError:
@@ -630,6 +631,7 @@ class Procs:
             except (IndexError, ValueError):
                 continue
             threads += nthreads
+            rss_total += rss
             cur[pid] = ticks
             if dt and pid in self.prev:
                 # Share of the whole machine (every core), the same scale as
@@ -670,7 +672,9 @@ class Procs:
         # The biggest GPU users, for the card sorted by GPU.
         by_gpu = sorted((r for r in rows if r[2] in gpu), key=lambda r: gpu[r[2]], reverse=True)[:48]
         top_gpu = [entry(r) for r in by_gpu]
-        return {"count": len(cur), "threads": threads, "top": top, "topMem": top_mem,
+        # Every process's resident memory added up, for the card's "the
+        # rest" line (shared pages count in each process that maps them).
+        return {"count": len(cur), "threads": threads, "rssTotal": rss_total, "top": top, "topMem": top_mem,
                 "topGpu": top_gpu, "gpuCounted": bool(gpu)}
 
 
