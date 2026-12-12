@@ -13,17 +13,23 @@ Item {
   property color badColor: "red"
   property color trackColor: Qt.rgba(1, 1, 1, 0.06)
   property color labelColor: "gray"
-  // The load figure inside the top of each bar: light over the track,
-  // dark once the bar's colour reaches up under it.
+  // The load figure above each bar, outside it, so the bar's colour never
+  // reaches it.
   property color valueColor: "white"
-  property color valueOnFillColor: "black"
+  readonly property int valueSpace: Math.ceil(valueProbe.height) + 2
+  PlainText { id: valueFont; visible: false; text: "0"; font.pixelSize: Math.max(8, Style.font.caption - 1); font.bold: true }
+  PlainText { id: signFont; visible: false; text: "%"; font.pixelSize: Math.max(6, Style.font.caption - 3); font.bold: true }
+  TextMetrics { id: valueProbe; font: valueFont.font; text: "0" }
+  TextMetrics { id: signProbe; font: signFont.font; text: "%" }
 
-  implicitHeight: 40
+  // The bars keep their 28 px; the figures take the strip above.
+  implicitHeight: 40 + valueSpace
   property int glideMs: 1000
 
   Row {
     id: row
     anchors.fill: parent
+    anchors.topMargin: root.valueSpace
     anchors.bottomMargin: 12
     spacing: 4
     readonly property real barWidth: (width - spacing * Math.max(0, root.values.length - 1)) / Math.max(1, root.values.length)
@@ -53,24 +59,21 @@ Item {
           Behavior on height { Glide { span: root.glideMs } }
           Behavior on color { ColorAnimation { duration: Style.duration(root.glideMs) } }
         }
-        // The load, in small figures, inside the top of the bar, the
-        // percent sign a size smaller beside it so "100%" fits a narrow
-        // bar. Without the sign where only "100" fits; left out below that.
+        // The load in small figures above the bar, the percent sign a size
+        // smaller beside it so "100%" fits a narrow bar. Without the sign
+        // where only "100" fits; left out below that.
         Row {
           id: valueRow
           readonly property bool withSign: valueProbe.advanceWidth * 3 + signProbe.advanceWidth + 2 <= core.width
-          // Over the coloured fill or over the empty track.
-          readonly property color ink: fill.height >= core.height - (y + height / 2) ? root.valueOnFillColor : root.valueColor
-          anchors.top: parent.top
-          anchors.topMargin: 2
+          anchors.bottom: parent.top
+          anchors.bottomMargin: 2
           anchors.horizontalCenter: parent.horizontalCenter
-          visible: valueProbe.advanceWidth * 3 + 2 <= core.width && core.height >= height + 6
+          visible: valueProbe.advanceWidth * 3 + 2 <= core.width
           PlainText {
             id: valueText
             text: String(Math.round(core.load))
-            color: valueRow.ink
-            font.pixelSize: Math.max(8, Style.font.caption - 1)
-            font.bold: true
+            color: root.valueColor
+            font: valueFont.font
             elide: Text.ElideNone
           }
           PlainText {
@@ -78,14 +81,11 @@ Item {
             visible: valueRow.withSign
             anchors.baseline: valueText.baseline
             text: "%"
-            color: valueRow.ink
-            font.pixelSize: Math.max(6, Style.font.caption - 3)
-            font.bold: true
+            color: root.valueColor
+            font: signFont.font
             elide: Text.ElideNone
           }
         }
-        TextMetrics { id: valueProbe; font: valueText.font; text: "0" }
-        TextMetrics { id: signProbe; font: signText.font; text: "%" }
         PlainText {
           anchors.top: parent.bottom
           anchors.topMargin: 1

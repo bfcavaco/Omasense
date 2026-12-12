@@ -65,7 +65,6 @@ Card {
     trackColor: panel.pal.faint
     labelColor: panel.pal.muted
     valueColor: panel.pal.text
-    valueOnFillColor: panel.pal.background || "#1a1b26"
   }
 
   // Performance and efficiency cores apart (the ring averages them),
