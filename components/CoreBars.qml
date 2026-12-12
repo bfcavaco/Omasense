@@ -41,6 +41,9 @@ Item {
         id: core
         required property int index
         readonly property real load: root.values[index] || 0
+        // The figure above the bar glides with it.
+        property real loadShown: load
+        Behavior on loadShown { Glide { span: root.glideMs } }
         width: row.barWidth
         height: row.height
 
@@ -71,7 +74,7 @@ Item {
           visible: valueProbe.advanceWidth * 3 + 2 <= core.width
           PlainText {
             id: valueText
-            text: String(Math.round(core.load))
+            text: String(Math.round(core.loadShown))
             color: root.valueColor
             font: valueFont.font
             elide: Text.ElideNone
