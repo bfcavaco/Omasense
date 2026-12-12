@@ -606,7 +606,7 @@ class Procs:
         self.users = {}
         self.gpu = GpuProcs()
 
-    def sample(self, mem_total):
+    def sample(self, mem_total, gpu_total=None):
         now = time.monotonic()
         cur = {}
         rows = []
@@ -649,6 +649,14 @@ class Procs:
         # Each process's GPU share, where the driver counts it; null for
         # those it has no counters for (no GPU open, or a driver without).
         gpu = self.gpu.sample(pids) or {}
+        # The driver's per-client engine time counts work queued on the GPU
+        # as well as work running, and engines that overlap, so the shares
+        # can add up past the GPU's own busy figure. Scaled down to it, they
+        # are each process's part of what the GPU card shows.
+        added = sum(gpu.values())
+        if gpu_total is not None and added > gpu_total and added > 0:
+            f = gpu_total / added
+            gpu = {pid: round(v * f, 2) for pid, v in gpu.items()}
 
         def entry(r):
             return {"pid": int(r[2]), "name": clip(r[3], 32), "cpu": round(r[0], 2),
@@ -964,6 +972,7 @@ def main():
             slow_at = now
 
         uptime = float(read("/proc/uptime", "0").split()[0] or 0)
+        gpu_now = gpu.sample()
         sample = {
             "t": time.time(),
             "interval": INTERVAL,
@@ -981,7 +990,7 @@ def main():
                 "freqs": freqs,
                 "load": [float(x) for x in load[:3]] if len(load) >= 3 else [0, 0, 0],
             },
-            "gpu": gpu.sample(),
+            "gpu": gpu_now,
             "mem": mem,
             "disks": slow["disks"],
             "io": io,
@@ -995,7 +1004,7 @@ def main():
                          "ok": pinger.ok if pinger else None},
             },
             "sensors": sensors(),
-            "procs": procs.sample(mem["total"]),
+            "procs": procs.sample(mem["total"], gpu_now.get("util") if gpu_now else None),
             "services": slow["services"],
         }
         try:
