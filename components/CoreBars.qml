@@ -13,6 +13,10 @@ Item {
   property color badColor: "red"
   property color trackColor: Qt.rgba(1, 1, 1, 0.06)
   property color labelColor: "gray"
+  // The load figure inside the top of each bar: light over the track,
+  // dark once the bar's colour reaches up under it.
+  property color valueColor: "white"
+  property color valueOnFillColor: "black"
 
   implicitHeight: 40
   property int glideMs: 1000
@@ -49,6 +53,22 @@ Item {
           Behavior on height { Glide { span: root.glideMs } }
           Behavior on color { ColorAnimation { duration: Style.duration(root.glideMs) } }
         }
+        // The load, in small figures, inside the top of the bar; left out
+        // when the bar is too narrow for "100".
+        PlainText {
+          id: valueText
+          anchors.top: parent.top
+          anchors.topMargin: 2
+          anchors.horizontalCenter: parent.horizontalCenter
+          visible: valueProbe.advanceWidth * 3 + 2 <= core.width && core.height >= implicitHeight + 6
+          text: String(Math.round(core.load))
+          // Over the coloured fill or over the empty track.
+          color: fill.height >= core.height - (y + height / 2) ? root.valueOnFillColor : root.valueColor
+          font.pixelSize: Math.max(8, Style.font.caption - 1)
+          font.bold: true
+          elide: Text.ElideNone
+        }
+        TextMetrics { id: valueProbe; font: valueText.font; text: "0" }
         PlainText {
           anchors.top: parent.bottom
           anchors.topMargin: 1
