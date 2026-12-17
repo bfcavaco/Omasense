@@ -48,6 +48,28 @@ PanelWindow {
     interval: 50
     onTriggered: panel.remapping = false
   }
+  // A full-screen layer the shell maps on the same level later (Omarchy's
+  // background cover after a shell restart) sits above the panel and takes
+  // its clicks. Mapped again after it, the panel is on top once more.
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event.name !== "openlayer" || panel.remapping || !panel.visible) return
+      var ns = event.data
+      if (ns.indexOf("bfcavaco-omasense") === 0) return
+      if (ns !== "omarchy-background") return
+      coverRemap.restart()
+    }
+  }
+  Timer {
+    id: coverRemap
+    interval: 300
+    onTriggered: {
+      panel.remapping = true
+      panel.keepSettled = true
+      remapTimer.restart()
+    }
+  }
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
   // As wide as the screen, so the cards can slide across it with the desktop
