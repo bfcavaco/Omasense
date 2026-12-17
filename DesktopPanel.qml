@@ -65,8 +65,10 @@ PanelWindow {
     id: coverRemap
     interval: 300
     onTriggered: {
+      // Still laying itself out (the cover opens as the shell starts), it
+      // goes on settling as any panel that maps.
+      panel.keepSettled = panel.settled
       panel.remapping = true
-      panel.keepSettled = true
       remapTimer.restart()
     }
   }
@@ -394,7 +396,10 @@ PanelWindow {
   // the moment it maps again.
   onVisibleChanged: {
     if (keepSettled) {
-      if (visible) keepSettled = false
+      if (visible) {
+        keepSettled = false
+        if (!settled) settleTimer.restart()
+      }
       return
     }
     if (!visible) {
